@@ -1,0 +1,13 @@
+{
+  "maschinen": [
+    {
+      "name": "Beispiel 70 × 100",
+      "values": {
+        "sheetW": 1000, "sheetH": 700, "sheetGrain": "w",
+        "mGripper": 10, "mTail": 5, "mLeft": 5, "mRight": 5,
+        "strip": "front", "stripH": 6, "stripGap": 2, "stripZone": 66.7,
+        "platePrice": 15, "makeready": 0, "wastePct": 3, "wasteFix": 50, "pressRate": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "formate": [
+    { "name": "DIN A4 hoch", "breite": 210, "hoehe": 297, "kopf": 3, "fuss": 3, "seite": 3 },
+    { "name": "DIN A5 hoch", "breite": 148, "hoehe": 210, "kopf": 5, "fuss": 3, "seite": 3 },
+    { "name": "DIN A5 quer", "breite": 210, "hoehe": 148, "kopf": 3, "fuss": 3, "seite": 3 }
+  ]
+}

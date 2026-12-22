@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nutzenrechner – Druckvorstufe</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #fff; --text: #1d2330; --muted: #5d6676; --line: #d8dce3;
+    --accent: #1f6feb; --sheet: #ffffff; --margin: #f1d9d9; --gripper: #e7b3b3;
+    --bleed: #cfe3fb; --trim: #6ea8f5; --trim-rot: #7fcf9f; --bleed-rot: #d3f0de;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 16px; }
+  header h1 { font-size: 18px; margin: 0; }
+  header span { color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 16px; padding: 16px; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .row.three { grid-template-columns: 1fr 1fr 1fr; }
+  label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+  input, select { font: inherit; color: var(--text); padding: 5px 7px; border: 1px solid var(--line); border-radius: 5px; background: #fff; width: 100%; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .hint { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+  .result-head { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; min-width: 130px; }
+  .stat b { display: block; font-size: 24px; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .stat.main b { color: var(--accent); font-size: 30px; }
+  #drawing { width: 100%; height: auto; display: block; background: #fafbfc; border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  tr.best td { font-weight: 600; }
+  tr.disabled td { color: #a0a7b3; }
+  tr.selectable { cursor: pointer; }
+  tr.selectable:hover td { background: #f0f5ff; }
+  tr.shown td { background: #e8f0fe; }
+  .error { color: #b42318; font-weight: 600; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border: 1px solid #999; vertical-align: -2px; margin-right: 4px; }
+  .actions { display: flex; gap: 8px; }
+  button { font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-radius: 5px; background: #fff; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  @media print {
+    body { background: #fff; }
+    header .actions, #inputs { display: none; }
+    main { grid-template-columns: 1fr; padding: 0; }
+    section, .stat { border-color: #bbb; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Nutzenrechner</h1>
+  <span>Druckvorstufe – Nutzen pro Bogen, Bogenbedarf, Anordnung</span>
+  <div class="actions" style="margin-left:auto">
+    <a href="index.html" style="align-self:center;margin-right:6px">Übersicht</a>
+    <button type="button" id="btn-reset" title="Alle Eingaben auf Standardwerte">Zurücksetzen</button>
+    <button type="button" onclick="window.print()">Drucken</button>
+  </div>
+</header>
+
+<main>
+  <div id="inputs">
+    <section>
+      <h2>Druckbogen</h2>
+      <label>Maschine <select id="machine"></select></label>
+      <div class="actions" style="margin-top:6px;flex-wrap:wrap">
+          <button type="button" id="btn-machine-save" title="Aktuelle Einstellung als Maschine in diesem Browser speichern">Speichern …</button>
+          <button type="button" id="btn-machine-del" title="Gewählte Maschine aus diesem Browser löschen">Löschen</button>
+          <button type="button" id="btn-machine-copy" title="Eintrag für die zentrale Vorlagendatei maschinen.json erzeugen">Als Vorlage kopieren</button>
+      </div>
+      <p class="hint" id="machine-info"></p>
+      <label style="margin-top:8px">Bogenformat
+        <select id="sheetPreset"></select>
+      </label>
+      <div class="row" style="margin-top:8px">
+        <label>Breite (Greiferkante) mm <input id="sheetW" type="number" min="1" step="0.1"></label>
+        <label>Höhe mm <input id="sheetH" type="number" min="1" step="0.1"></label>
+      </div>
+      <label>Laufrichtung des Papiers
+        <select id="sheetGrain">
+          <option value="h">parallel zur Bogenhöhe</option>
+          <option value="w">parallel zur Bogenbreite</option>
+        </select>
+      </label>
+      <p class="hint">Der Greifer fasst die Bogenbreite (unten in der Zeichnung).</p>
+    </section>
+
+    <section>
+      <h2>Ränder und Farbkontrollstreifen (mm)</h2>
+      <div class="row">
+        <label>Greiferrand <input id="mGripper" type="number" min="0" step="0.1"></label>
+        <label>Hinterkante <input id="mTail" type="number" min="0" step="0.1"></label>
+      </div>
+      <div class="row">
+        <label>Seite links <input id="mLeft" type="number" min="0" step="0.1"></label>
+        <label>Seite rechts <input id="mRight" type="number" min="0" step="0.1"></label>
+      </div>
+      <div class="row three">
+        <label>Farbkontrollstreifen
+          <select id="strip">
+            <option value="none">kein</option>
+            <option value="front">frei (bester Platz)</option>
+            <option value="gripper">an der Greiferkante</option>
+            <option value="tail">an der Hinterkante</option>
+          </select>
+        </label>
+        <label>Streifenhöhe <input id="stripH" type="number" min="0" step="0.1"></label>
+        <label>Abstand zu Nutzen <input id="stripGap" type="number" min="0" step="0.1"></label>
+      </div>
+      <label>Streifen erlaubt bis % der Bogenhöhe (ab Greiferkante) <input id="stripZone" type="number" min="1" max="100" step="0.1"></label>
+      <p class="hint">Der Streifen läuft über die bedruckbare Breite; Höhe + Abstand gehen von der Nutzenfläche ab. Bei einem Format ist die Greiferkante immer der beste Platz (zwischen zwei Reihen bräuchte er den Abstand doppelt) – „frei“ legt ihn deshalb dorthin. 66,7 % = vordere zwei Drittel.</p>
+    </section>
+
+    <section>
+      <h2>Endformat</h2>
+      <label>Vorlage
+        <select id="itemPreset"></select>
+      </label>
+      <div class="row" style="margin-top:8px">
+        <label>Breite mm <input id="itemW" type="number" min="1" step="0.1"></label>
+        <label>Höhe mm <input id="itemH" type="number" min="1" step="0.1"></label>
+      </div>
+      <div class="row">
+        <label>Beschnitt je Seite mm <input id="bleed" type="number" min="0" step="0.1"></label>
+        <label>Steg zwischen Nutzen mm <input id="gap" type="number" min="0" step="0.1"></label>
+      </div>
+      <label>Laufrichtung im Endprodukt
+        <select id="itemGrain">
+          <option value="any">egal (Drehen erlaubt)</option>
+          <option value="h">parallel zur Endformat-Höhe</option>
+          <option value="w">parallel zur Endformat-Breite</option>
+        </select>
+      </label>
+      <p class="hint">Steg = Abstand zwischen den Beschnittkanten zweier Nutzen (0 = Beschnitt an Beschnitt).</p>
+    </section>
+
+    <section>
+      <h2>Auflage</h2>
+      <div class="row three">
+        <label>Auflage Stück <input id="quantity" type="number" min="0" step="1"></label>
+        <label>Zuschuss % <input id="wastePct" type="number" min="0" step="0.1"></label>
+        <label>Zuschuss Bogen fix <input id="wasteFix" type="number" min="0" step="1"></label>
+      </div>
+      <p class="hint">Fester Zuschuss z. B. fürs Einrichten, Prozent auf die Nettobogen.</p>
+    </section>
+  </div>
+
+  <div id="output">
+    <div class="result-head" id="stats"></div>
+    <section>
+      <h2 id="drawing-title">Anordnung</h2>
+      <svg id="drawing" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="legend">
+        <span><i style="background:var(--trim)"></i>Endformat</span>
+        <span><i style="background:var(--trim-rot)"></i>Endformat gedreht</span>
+        <span><i style="background:var(--bleed)"></i>Beschnitt</span>
+        <span><i style="background:var(--gripper)"></i>Greiferrand</span>
+        <span><i style="background:var(--margin)"></i>übrige Ränder</span>
+        <span><i style="background:linear-gradient(90deg,#00a0e3 25%,#e6007e 25% 50%,#ffed00 50% 75%,#1d1d1b 75%)"></i>Farbkontrollstreifen</span>
+      </div>
+    </section>
+    <section>
+      <h2>Varianten</h2>
+      <table>
+        <thead><tr><th>Anordnung</th><th>Nutzen</th><th>Ausnutzung</th><th>Bogen inkl. Zuschuss</th></tr></thead>
+        <tbody id="variants"></tbody>
+      </table>
+      <p class="hint">Zeile anklicken, um die Variante zu zeichnen. Gemischte Anordnungen teilen den Bogen in zwei Blöcke (mit einem durchgehenden Schnitt trennbar).</p>
+    </section>
+  </div>
+</main>
+
+<script src="maschinen.js"></script>
+<script>
+"use strict";
+
+// ---------- presets ----------
+const SHEET_PRESETS = [
+  ["SRA3", 450, 320], ["SRA2", 640, 450], ["SRA1", 900, 640],
+  ["50 × 70 cm", 700, 500], ["52 × 72 cm", 720, 520], ["61 × 86 cm", 860, 610],
+  ["63 × 88 cm", 880, 630], ["64 × 90 cm", 900, 640], ["70 × 100 cm", 1000, 700],
+  ["72 × 102 cm", 1020, 720], ["B2 (500 × 707)", 707, 500], ["B1 (707 × 1000)", 1000, 707],
+];
+const ITEM_PRESETS = [
+  ["DIN A3", 297, 420], ["DIN A4", 210, 297], ["DIN A5", 148, 210], ["DIN A6", 105, 148],
+  ["DIN lang (DL)", 99, 210], ["Visitenkarte 85 × 55", 85, 55], ["Postkarte A6", 148, 105],
+  ["Quadrat 210", 210, 210], ["Quadrat 148", 148, 148],
+];
+const DEFAULTS = {
+  sheetW: 700, sheetH: 500, sheetGrain: "w",
+  mGripper: 10, mTail: 5, mLeft: 5, mRight: 5, strip: "front", stripH: 6, stripGap: 2, stripZone: 66.7,
+  itemW: 210, itemH: 297, bleed: 3, gap: 0, itemGrain: "any",
+  quantity: 5000, wastePct: 3, wasteFix: 50,
+};
+const FIELDS = Object.keys(DEFAULTS);
+const STORE_KEY = "nutzenrechner.v1";
+
+const EPS = 1e-9;
+
+// ---------- calculation (pure functions) ----------
+
+/** How many cells of size `cell` fit into `length` with `gap` between neighbouring cells. */
+function fitCount(length, cell, gap) {
+  if (cell <= 0 || length + EPS < cell) return 0;
+  return Math.floor((length + gap + EPS) / (cell + gap));
+}
+
+/** Space taken by n cells of size `cell` with gaps between them. */
+function usedLength(n, cell, gap) {
+  return n > 0 ? n * cell + (n - 1) * gap : 0;
+}
+
+/** A uniform grid of one orientation inside a rectangle. */
+function grid(areaW, areaH, cellW, cellH, gap, rotated, offX, offY) {
+  const cols = fitCount(areaW, cellW, gap);
+  const rows = fitCount(areaH, cellH, gap);
+  const items = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++)
+      items.push({ x: offX + c * (cellW + gap), y: offY + r * (cellH + gap), w: cellW, h: cellH, rotated });
+  return { cols, rows, count: cols * rows, items };
+}
+
+/**
+ * All layouts for one sheet. Coordinates are relative to the printable area, y grows from the
+ * gripper edge. `allowUpright` / `allowRotated` come from the grain rule.
+ * Returns the variants sorted best first.
+ */
+function computeLayouts(p) {
+  const areaW = p.sheetW - p.mLeft - p.mRight;
+  const areaH = p.sheetH - p.mGripper - p.mTail - stripReserve(p);
+  const cw = p.itemW + 2 * p.bleed, ch = p.itemH + 2 * p.bleed, g = p.gap;
+  const variants = [];
+  if (areaW <= 0 || areaH <= 0) return { areaW, areaH, variants };
+
+  const add = (name, allowed, blocks) => {
+    const items = blocks.flatMap(b => b.items);
+    variants.push({ name, allowed, count: items.length, items, blocks });
+  };
+
+  const up = grid(areaW, areaH, cw, ch, g, false, 0, 0);
+  add(`ungedreht ${up.cols} × ${up.rows}`, p.allowUpright, [up]);
+  const rot = grid(areaW, areaH, ch, cw, g, true, 0, 0);
+  add(`gedreht ${rot.cols} × ${rot.rows}`, p.allowRotated, [rot]);
+
+  // Mixed: two blocks separated by one straight cut, upright on one side, rotated on the other.
+  if (p.allowUpright && p.allowRotated) {
+    let best = null;
+    const consider = (name, blocks) => {
+      const count = blocks.reduce((s, b) => s + b.count, 0);
+      if (blocks.some(b => b.count === 0)) return;
+      if (!best || count > best.count) best = { name, count, blocks };
+    };
+    // split along the width: columns of one orientation on the left, the rest on the right
+    for (const [first, fw, fh, second, sw, sh] of [[false, cw, ch, true, ch, cw], [true, ch, cw, false, cw, ch]]) {
+      const maxCols = fitCount(areaW, fw, g);
+      for (let k = 1; k < maxCols; k++) {
+        const leftW = usedLength(k, fw, g);
+        const a = grid(leftW, areaH, fw, fh, g, first, 0, 0);
+        const restX = leftW + g;
+        const b = grid(areaW - restX, areaH, sw, sh, g, second, restX, 0);
+        consider(`gemischt nebeneinander: ${a.cols}×${a.rows} ${first ? "gedreht" : "ungedreht"} + ${b.cols}×${b.rows} ${second ? "gedreht" : "ungedreht"}`, [a, b]);
+      }
+      // split along the height: rows of one orientation at the gripper, the rest behind
+      const maxRows = fitCount(areaH, fh, g);
+      for (let k = 1; k < maxRows; k++) {
+        const lowH = usedLength(k, fh, g);
+        const a = grid(areaW, lowH, fw, fh, g, first, 0, 0);
+        const restY = lowH + g;
+        const b = grid(areaW, areaH - restY, sw, sh, g, second, 0, restY);
+        consider(`gemischt übereinander: ${a.cols}×${a.rows} ${first ? "gedreht" : "ungedreht"} + ${b.cols}×${b.rows} ${second ? "gedreht" : "ungedreht"}`, [a, b]);
+      }
+    }
+    if (best && best.count > Math.max(up.count, rot.count)) add(best.name, true, best.blocks);
+  }
+
+  // Centre each layout across the sheet width (the gripper side stays fixed).
+  for (const v of variants) {
+    if (!v.items.length) continue;
+    const shift = (areaW - Math.max(...v.items.map(it => it.x + it.w))) / 2;
+    v.items = v.items.map(it => ({ ...it, x: it.x + shift }));
+  }
+  variants.sort((a, b) => (b.allowed - a.allowed) || (b.count - a.count));
+  return { areaW, areaH, variants };
+}
+
+/** Height the colour control strip takes from the item area (strip + distance), 0 without a strip. */
+function stripReserve(p) {
+  return p.strip && p.strip !== "none" && p.stripH > 0 ? p.stripH + (p.stripGap || 0) : 0;
+}
+/** "front" (free within the allowed zone) means the gripper edge here: with one format no other spot gives more. */
+const stripAtGripper = p => p.strip === "gripper" || p.strip === "front";
+/** Is the strip inside the allowed zone (stripZone % of the sheet height from the gripper edge)? */
+function stripInZone(p) {
+  if (!stripReserve(p)) return true;
+  const end = stripAtGripper(p) ? p.mGripper + p.stripH : p.sheetH - p.mTail;
+  return end <= (Math.min(p.stripZone > 0 ? p.stripZone : 100, 100)) / 100 * p.sheetH + EPS;
+}
+
+/** Sheets needed for a quantity: net sheets plus percentage and fixed waste. */
+function sheetsNeeded(quantity, perSheet, wastePct, wasteFix) {
+  if (perSheet <= 0) return null;
+  const net = Math.ceil(quantity / perSheet - EPS);
+  const waste = Math.ceil(net * wastePct / 100 - EPS) + wasteFix;
+  return { net, waste, total: net + waste };
+}
+
+/** Which orientations the grain rule allows. Upright = item height along the sheet height. */
+function grainRule(sheetGrain, itemGrain) {
+  if (itemGrain === "any") return { allowUpright: true, allowRotated: true };
+  const upright = itemGrain === sheetGrain;   // item's grain axis matches the sheet's in upright position
+  return { allowUpright: upright, allowRotated: !upright };
+}
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+const fmt = (n, d = 0) => n.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+let shownIndex = null;
+
+function fillPresets(select, presets, custom) {
+  select.innerHTML = `<option value="">${custom}</option>` +
+    presets.map(([n, w, h], i) => `<option value="${i}">${n} (${w} × ${h})</option>`).join("");
+}
+
+function readParams() {
+  const p = {};
+  for (const f of FIELDS) {
+    const el = $(f);
+    p[f] = el.tagName === "SELECT" ? el.value : parseFloat(String(el.value).replace(",", "."));
+  }
+  return p;
+}
+
+function validate(p) {
+  const errors = [];
+  const num = (f, label, min) => { if (!Number.isFinite(p[f]) || p[f] < min) errors.push(`${label} fehlt oder ist ungültig.`); };
+  num("sheetW", "Bogenbreite", 1); num("sheetH", "Bogenhöhe", 1);
+  num("itemW", "Endformat-Breite", 1); num("itemH", "Endformat-Höhe", 1);
+  for (const [f, l] of [["mGripper", "Greiferrand"], ["mTail", "Hinterkante"], ["mLeft", "Rand links"], ["mRight", "Rand rechts"], ["stripH", "Streifenhöhe"], ["stripGap", "Streifenabstand"],
+                        ["bleed", "Beschnitt"], ["gap", "Steg"], ["quantity", "Auflage"], ["wastePct", "Zuschuss %"], ["wasteFix", "Zuschuss fix"]]) num(f, l, 0);
+  if (!(p.stripZone > 0 && p.stripZone <= 100)) errors.push("Erlaubter Streifenbereich: 1 bis 100 % der Bogenhöhe.");
+  else if (!errors.length && !stripInZone(p))
+    errors.push(`Der Farbkontrollstreifen liegt nicht innerhalb der vorderen ${fmt(p.stripZone, 1)} % des Bogens.`);
+  return errors;
+}
+
+function render() {
+  const p = readParams();
+  saveState();
+  const errors = validate(p);
+  const stats = $("stats"), tbody = $("variants"), svg = $("drawing");
+  if (errors.length) {
+    stats.innerHTML = `<div class="stat"><span class="error">${errors.join("<br>")}</span></div>`;
+    tbody.innerHTML = ""; svg.innerHTML = ""; return;
+  }
+  Object.assign(p, grainRule(p.sheetGrain, p.itemGrain));
+  const res = computeLayouts(p);
+  const allowed = res.variants.filter(v => v.allowed);
+  const best = allowed[0];
+  const sheetArea = p.sheetW * p.sheetH;
+  const util = v => v.count * p.itemW * p.itemH / sheetArea * 100;
+
+  if (!best || best.count === 0) {
+    stats.innerHTML = `<div class="stat"><span class="error">Das Endformat passt mit Beschnitt nicht auf den bedruckbaren Bereich${p.itemGrain !== "any" ? " (in der erlaubten Laufrichtung)" : ""}.</span></div>`;
+  } else {
+    const s = sheetsNeeded(p.quantity, best.count, p.wastePct, p.wasteFix);
+    stats.innerHTML = `
+      <div class="stat main"><b>${best.count}</b><span>Nutzen pro Bogen</span></div>
+      <div class="stat"><b>${fmt(util(best), 1)} %</b><span>Ausnutzung (Endformat)</span></div>
+      <div class="stat"><b>${fmt(s.net)}</b><span>Nettobogen</span></div>
+      <div class="stat"><b>${fmt(s.waste)}</b><span>Zuschussbogen</span></div>
+      <div class="stat"><b>${fmt(s.total)}</b><span>Bogen gesamt</span></div>
+      <div class="stat"><b>${fmt(s.total * best.count)}</b><span>Stück gedruckt</span></div>`;
+  }
+
+  if (shownIndex === null || !res.variants[shownIndex] || !res.variants[shownIndex].allowed) shownIndex = best && best.count ? 0 : null;
+  tbody.innerHTML = res.variants.map((v, i) => {
+    const s = v.count ? sheetsNeeded(p.quantity, v.count, p.wastePct, p.wasteFix) : null;
+    const cls = [v === best && v.count ? "best" : "", !v.allowed ? "disabled" : (v.count ? "selectable" : ""), i === shownIndex ? "shown" : ""].join(" ");
+    const note = !v.allowed ? " – Laufrichtung passt nicht" : "";
+    return `<tr class="${cls}" data-i="${i}"><td>${v.name}${note}</td><td>${v.count}</td><td>${v.count ? fmt(util(v), 1) + " %" : "–"}</td><td>${s ? fmt(s.total) : "–"}</td></tr>`;
+  }).join("");
+  tbody.querySelectorAll("tr.selectable").forEach(tr => tr.addEventListener("click", () => { shownIndex = +tr.dataset.i; render(); }));
+
+  const shown = shownIndex !== null ? res.variants[shownIndex] : null;
+  $("drawing-title").textContent = shown ? `Anordnung: ${shown.name} (${shown.count} Nutzen)` : "Anordnung";
+  drawSheet(svg, p, res, shown);
+}
+
+function drawSheet(svg, p, res, variant) {
+  const pad = 30, W = p.sheetW, H = p.sheetH;
+  svg.setAttribute("viewBox", `${-pad} ${-pad} ${W + 2 * pad} ${H + 2 * pad}`);
+  const fs = Math.max(W, H) / 45;
+  // SVG y grows downward; the gripper edge is drawn at the bottom.
+  const itemsFrom = p.mGripper + (stripAtGripper(p) ? stripReserve(p) : 0);   // item area starts here
+  const Y = (yFromGripper, h) => H - itemsFrom - yFromGripper - h;
+  const parts = [];
+  parts.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="var(--sheet)" stroke="#333" stroke-width="${fs / 8}"/>`);
+  parts.push(`<rect x="0" y="${H - p.mGripper}" width="${W}" height="${p.mGripper}" fill="var(--gripper)"/>`);
+  parts.push(`<rect x="0" y="0" width="${W}" height="${p.mTail}" fill="var(--margin)"/>`);
+  parts.push(`<rect x="0" y="0" width="${p.mLeft}" height="${H}" fill="var(--margin)"/>`);
+  parts.push(`<rect x="${W - p.mRight}" y="0" width="${p.mRight}" height="${H}" fill="var(--margin)"/>`);
+  if (stripReserve(p)) {
+    const sw = W - p.mLeft - p.mRight, sy = stripAtGripper(p) ? H - p.mGripper - p.stripH : p.mTail;   // SVG y of the strip's top
+    const patch = Math.max(p.stripH, 4), inks = ["#00a0e3", "#e6007e", "#ffed00", "#1d1d1b"];
+    parts.push(`<rect x="${p.mLeft}" y="${sy}" width="${sw}" height="${p.stripH}" fill="#fff" stroke="#888" stroke-width="${fs / 20}"/>`);
+    for (let i = 0, x = p.mLeft; x + EPS < p.mLeft + sw; i++, x += patch)
+      parts.push(`<rect x="${x}" y="${sy}" width="${Math.min(patch, p.mLeft + sw - x)}" height="${p.stripH}" fill="${inks[i % 4]}" opacity="${i % 8 < 4 ? 1 : .45}"/>`);
+  }
+  if (variant) {
+    variant.items.forEach((it, i) => {
+      const x = p.mLeft + it.x, y = Y(it.y, it.h);
+      const tw = it.rotated ? p.itemH : p.itemW, th = it.rotated ? p.itemW : p.itemH;
+      parts.push(`<rect x="${x}" y="${y}" width="${it.w}" height="${it.h}" fill="var(${it.rotated ? "--bleed-rot" : "--bleed"})"/>`);
+      parts.push(`<rect x="${x + p.bleed}" y="${y + p.bleed}" width="${tw}" height="${th}" fill="var(${it.rotated ? "--trim-rot" : "--trim"})" stroke="#2b4a7a" stroke-width="${fs / 14}"/>`);
+      parts.push(`<text x="${x + it.w / 2}" y="${y + it.h / 2}" font-size="${Math.min(fs * 1.2, Math.min(tw, th) / 2.5)}" text-anchor="middle" dominant-baseline="central" fill="#123">${i + 1}</text>`);
+    });
+  }
+  // dimensions and labels
+  parts.push(`<text x="${W / 2}" y="${-pad / 3}" font-size="${fs}" text-anchor="middle" fill="#444">${fmt(W, W % 1 ? 1 : 0)} mm</text>`);
+  parts.push(`<text x="${-pad / 3}" y="${H / 2}" font-size="${fs}" text-anchor="middle" fill="#444" transform="rotate(-90 ${-pad / 3} ${H / 2})">${fmt(H, H % 1 ? 1 : 0)} mm</text>`);
+  parts.push(`<text x="${W / 2}" y="${H + pad * 0.7}" font-size="${fs * 0.9}" text-anchor="middle" fill="#a33">Greiferkante</text>`);
+  const arrowY = H + pad * 0.7, gx = W - fs * 6;
+  const grainH = p.sheetGrain === "h";
+  parts.push(`<text x="${gx}" y="${arrowY}" font-size="${fs * 0.8}" text-anchor="middle" fill="#555">Laufrichtung ${grainH ? "↕" : "↔"}</text>`);
+  svg.innerHTML = parts.join("");
+}
+
+// ---------- state ----------
+function setValues(values) {
+  for (const f of FIELDS) if (values[f] !== undefined) $(f).value = values[f];
+  syncPresets();
+}
+function saveState() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(Object.fromEntries(FIELDS.map(f => [f, $(f).value])))); } catch (e) { /* file:// may block storage */ }
+}
+function loadState() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) { return null; }
+}
+function syncPresets() {
+  Machines.sync();
+  const match = (presets, w, h) => presets.findIndex(([, pw, ph]) => pw == w && ph == h);
+  const si = match(SHEET_PRESETS, $("sheetW").value, $("sheetH").value);
+  $("sheetPreset").value = si >= 0 ? String(si) : "";
+  const ii = match(ITEM_PRESETS, $("itemW").value, $("itemH").value);
+  $("itemPreset").value = ii >= 0 ? String(ii) : "";
+}
+
+// ---------- self test (open with #selftest) ----------
+function selfTest() {
+  const base = { mGripper: 10, mTail: 0, mLeft: 0, mRight: 0, bleed: 3, gap: 0, allowUpright: true, allowRotated: true };
+  const best = p => computeLayouts({ ...base, ...p }).variants.filter(v => v.allowed)[0].count;
+  const cases = [
+    ["A4+3 auf 700×500, Greifer 10", best({ sheetW: 700, sheetH: 500, itemW: 210, itemH: 297 }), 4],
+    ["A4 ohne Beschnitt auf 1000×700", best({ sheetW: 1000, sheetH: 700, itemW: 210, itemH: 297, bleed: 0, mGripper: 0 }), 9],
+    ["A5+3 auf 450×320 (SRA3)", best({ sheetW: 450, sheetH: 320, itemW: 148, itemH: 210, mGripper: 0 }), 4],
+    ["Visitenkarte 85×55+2, Steg 0, SRA3", best({ sheetW: 450, sheetH: 320, itemW: 85, itemH: 55, bleed: 2, mGripper: 0 }), 25],
+    ["gemischt 100×70 auf 300×240 (Mischung schlägt Raster)", best({ sheetW: 300, sheetH: 240, itemW: 100, itemH: 70, bleed: 0, mGripper: 0 }), 10],
+    ["A4+3, Steg 4 auf 700×500 (2×2 quer braucht 610×436)", best({ sheetW: 700, sheetH: 500, itemW: 210, itemH: 297, gap: 4 }), 4],
+    ["Farbstreifen Hinterkante 6+2: 250×350 auf 1000×700 (8 → 4 ungedreht + 2 gedreht)", best({ sheetW: 1000, sheetH: 700, itemW: 250, itemH: 350, bleed: 0, mGripper: 0, strip: "tail", stripH: 6, stripGap: 2 }), 6],
+    ["Farbstreifen Greiferkante: Reserve", stripReserve({ strip: "gripper", stripH: 6, stripGap: 2 }), 8],
+    ["Streifen frei = Greiferkante: 250×350 auf 1000×700 → 6", best({ sheetW: 1000, sheetH: 700, itemW: 250, itemH: 350, bleed: 0, mGripper: 0, strip: "front", stripH: 6, stripGap: 2 }), 6],
+    ["Hinterkante außerhalb der vorderen 2/3", stripInZone({ sheetH: 700, mTail: 5, strip: "tail", stripH: 6, stripGap: 2, stripZone: 66.7 }), false],
+    ["Greiferkante innerhalb der vorderen 2/3", stripInZone({ sheetH: 700, mGripper: 10, strip: "front", stripH: 6, stripGap: 2, stripZone: 66.7 }), true],
+    ["passt nicht", best({ sheetW: 100, sheetH: 100, itemW: 210, itemH: 297 }), 0],
+    ["Bogen 5000/4 +3% +50", sheetsNeeded(5000, 4, 3, 50).total, 1250 + 38 + 50],
+    ["Laufrichtung: Bogen ↔, Produkt ↕ → nur quer", JSON.stringify(grainRule("w", "h")), JSON.stringify({ allowUpright: false, allowRotated: true })],
+  ];
+  cases.push(["Maschinen-Datei: nur gültige Einträge, unbekannte Felder weg",
+    JSON.stringify(Machines.clean([{ name: " M1 ", values: { sheetW: 1000, foo: 1, strip: "front" } }, { name: "", values: { sheetW: 1 } }, { name: "M2" }, { name: "M1", values: { sheetH: 1 } }])),
+    JSON.stringify([{ name: "M1", values: { sheetW: 1000, strip: "front" } }])]);
+  const ok = cases.every(([, got, want]) => got === want);
+  document.body.innerHTML = `<pre style="font-size:16px;padding:20px">${ok ? "ALL OK" : "FAILED"}\n` +
+    cases.map(([n, got, want]) => `${got === want ? "ok  " : "FAIL"} ${n}: ${got} (erwartet ${want})`).join("\n") + "</pre>";
+}
+
+// ---------- init ----------
+function init() {
+  if (location.hash === "#selftest") { selfTest(); return; }
+  fillPresets($("sheetPreset"), SHEET_PRESETS, "eigenes Format");
+  fillPresets($("itemPreset"), ITEM_PRESETS, "eigenes Format");
+  // Values in the address (?itemW=148&itemH=210 …) win over the stored ones, e.g. for bookmarks.
+  const fromUrl = Object.fromEntries([...new URLSearchParams(location.search)].filter(([k]) => FIELDS.includes(k)));
+  setValues({ ...DEFAULTS, ...(loadState() || {}), ...fromUrl });
+  $("sheetPreset").addEventListener("change", e => {
+    const pr = SHEET_PRESETS[e.target.value]; if (pr) { $("sheetW").value = pr[1]; $("sheetH").value = pr[2]; } render();
+  });
+  $("itemPreset").addEventListener("change", e => {
+    const pr = ITEM_PRESETS[e.target.value]; if (pr) { $("itemW").value = pr[1]; $("itemH").value = pr[2]; } render();
+  });
+  for (const f of FIELDS) $(f).addEventListener("input", () => { if (["sheetW", "sheetH", "itemW", "itemH"].includes(f)) syncPresets(); shownIndex = null; render(); });
+  $("btn-reset").addEventListener("click", () => { setValues(DEFAULTS); shownIndex = null; render(); });
+  Machines.setup({ fields: FIELDS, setValues: v => { setValues(v); shownIndex = null; render(); } });
+  render();
+}
+init();
+</script>
+</body>
+</html>

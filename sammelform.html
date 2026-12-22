@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sammelform-Optimierer – Druckvorstufe</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #fff; --text: #1d2330; --muted: #5d6676; --line: #d8dce3;
+    --accent: #1f6feb; --margin: #f1d9d9; --gripper: #e7b3b3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  header span { color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(340px, 500px) 1fr; gap: 16px; padding: 16px; align-items: start; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .row.three { grid-template-columns: 1fr 1fr 1fr; }
+  label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+  input, select, textarea { font: inherit; color: var(--text); padding: 5px 7px; border: 1px solid var(--line); border-radius: 5px; background: #fff; width: 100%; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .hint { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 4px 5px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td.num, th.num { text-align: right; }
+  #jobs input, #jobs select { padding: 3px 5px; }
+  #jobs td:first-child { width: 34px; font-weight: 700; white-space: nowrap; }
+  #jobs input[data-f="name"] { min-width: 90px; }
+  #jobs input[type=number] { width: 100%; min-width: 52px; }
+  #jobs select[data-fmt] { min-width: 150px; }
+  #jobs input[data-f="qty"] { min-width: 62px; -moz-appearance: textfield; appearance: textfield; text-align: right; }
+  #jobs input[data-f="qty"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  #jobs td { padding: 4px 3px; }
+  #jobs .wh { display: flex; align-items: center; gap: 3px; margin-top: 3px; font-size: 12px; color: var(--muted); }
+  #jobs .wh input { min-width: 50px; }
+  #jobs tr.sub td { padding-top: 0; }
+  #jobs tr:has(+ tr.sub) td { border-bottom: none; }
+  #jobs .wh input[data-f="paper"] { min-width: 0; flex: 1; }
+  #jobs .wh input[data-f="colors"] { min-width: 0; width: 44px; flex: none; }
+  #jobs label.solo { flex-direction: row; align-items: center; gap: 2px; white-space: nowrap; }
+  #jobs label.solo input { width: auto; min-width: 0; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: -2px 0 10px; }
+  .tab { border: 1px solid var(--line); border-bottom: none; border-radius: 6px 6px 0 0; background: var(--bg); padding: 5px 12px;
+         font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: -1px; }
+  .tab.active { background: var(--panel); color: var(--text); border-bottom: 1px solid var(--panel); }
+  #ownFormats input { padding: 3px 5px; }
+  td.num { white-space: nowrap; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 4px; border: 1px solid rgba(0,0,0,.25); }
+  button { font: inherit; padding: 5px 11px; border: 1px solid var(--line); border-radius: 5px; background: #fff; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.icon { padding: 1px 7px; color: #b42318; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .st { font-weight: 700; white-space: nowrap; }
+  .st-ok { color: #1a7f37; } .st-warn { color: #9a6700; } .st-err { color: #b42318; } .st-none { color: #8c959f; }
+  #checks td { vertical-align: top; }
+  #checks input { padding: 2px 5px; min-width: 120px; }
+  #formats input { padding: 2px 5px; min-width: 48px; }
+  #formats tr.central td { color: var(--muted); }
+  .map-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; margin-top: 8px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; min-width: 120px; }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .stat.main b { color: var(--accent); font-size: 26px; }
+  tr.selectable { cursor: pointer; }
+  tr.selectable:hover td { background: #f0f5ff; }
+  tr.shown td { background: #e8f0fe; font-weight: 600; }
+  tr.disabled td { color: #a0a7b3; }
+  .best-tag { font-size: 11px; color: #fff; background: #1a7f37; border-radius: 3px; padding: 0 5px; margin-left: 6px; font-weight: 600; }
+  .error { color: #b42318; font-weight: 600; }
+  .form-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; background: #fff; }
+  .form-card h3 { margin: 0 0 6px; font-size: 15px; }
+  .form-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); gap: 12px; align-items: start; }
+  .form-grid > div:first-child { overflow-x: auto; }
+  .form-grid > .sheet-wrap { max-width: 900px; }
+  @media (max-width: 1750px) { .form-grid { grid-template-columns: 1fr; } }
+  svg.sheet { width: 100%; height: auto; display: block; background: #fafbfc; border-radius: 6px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  @media print {
+    body { background: #fff; }
+    #inputs, header .actions { display: none; }
+    main { grid-template-columns: 1fr; padding: 0; }
+    .form-card { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sammelform-Optimierer</h1>
+  <span>Aufträge auf möglichst wenige Formen und möglichst wenig Papier verteilen</span>
+  <div class="actions" style="margin-left:auto">
+    <a href="index.html" style="align-self:center;margin-right:6px">Übersicht</a>
+    <button type="button" id="btn-reset">Zurücksetzen</button>
+    <button type="button" onclick="window.print()">Drucken</button>
+  </div>
+</header>
+
+<main>
+  <div id="inputs">
+    <section>
+      <div class="tabs">
+        <button type="button" class="tab active" data-tab="tab-jobs">Aufträge</button>
+        <button type="button" class="tab" data-tab="tab-own">Eigene Formate</button>
+      </div>
+      <div id="tab-jobs">
+      <table id="jobs">
+        <thead><tr><th></th><th>Name</th><th>Format</th><th class="num">Auflage</th><th>Laufr.</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="actions" style="margin-top:8px">
+        <button type="button" id="btn-add">+ Auftrag</button>
+      </div>
+      <details style="margin-top:8px">
+        <summary>Liste einfügen (z. B. aus Excel)</summary>
+        <textarea id="import" rows="5" placeholder="Name;Breite;Höhe;Auflage[;Laufrichtung h/b[;PDF-Datei[;Papier[;Farbigkeit]]]]&#10;Flyer Müller;148;210;10000&#10;Karte Meier;148;105;2500;h"></textarea>
+        <div class="actions" style="margin-top:6px">
+          <button type="button" id="btn-import-replace">Liste ersetzen</button>
+          <button type="button" id="btn-import-append">Anhängen</button>
+        </div>
+        <p class="hint">Trennzeichen Semikolon oder Tabulator, Maße in mm. Laufrichtung: <b>h</b> = parallel zur Endformat-Höhe, <b>b</b> = zur Breite, leer = egal.</p>
+      </details>
+      <p class="hint">Zweite Zeile je Auftrag: <b>Papier/Gruppe</b> (freier Text, z. B. „135 g matt“ oder Termin/Veredelung) und <b>Farbigkeit</b> (z. B. 4/4, 4/0; leer = wie unter „Druck und Kosten“).
+        Aufträge mit verschiedenem Papier/Gruppe oder verschiedener Farbigkeit kommen nie auf dieselbe Form; <b>allein</b> = eigene Form, mit nichts mischen.
+        Jeder Auftrag kommt auf genau eine Form.</p>
+      </div>
+      <div id="tab-own" hidden>
+        <table id="ownFormats">
+          <thead><tr><th>Name</th><th class="num">Breite mm</th><th class="num">Höhe mm</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="actions" style="margin-top:8px"><button type="button" id="btn-own-add">+ Format</button></div>
+        <p class="hint">Eigene Endformate erscheinen in der Auftragsliste im Auswahlmenü „Format“ unter „Eigene“. Sie werden in diesem Browser gespeichert.
+          Benannte Einträge aus der zentralen formate.json (Server) erscheinen dort als „Hausformate“.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Excel und PDFs</h2>
+      <div class="row">
+        <label>Excel-Auftragsliste (.xlsx, .csv) <input type="file" id="xlsFile" accept=".xlsx,.csv,.txt"></label>
+        <label>PDF-Dateien (mehrere möglich) <input type="file" id="pdfFiles" accept=".pdf,application/pdf" multiple></label>
+      </div>
+      <div id="xlsMap"></div>
+      <div class="actions" style="margin-top:6px"><button type="button" id="btn-pdf-clear">PDFs entfernen</button></div>
+      <p class="hint" id="pdfStatus">Noch keine PDFs geladen.</p>
+      <p class="hint">Excel: erstes Tabellenblatt, eine Zeile je Auftrag; die Spalten werden an den Überschriften erkannt und lassen sich unten zuordnen.
+        PDF ↔ Auftrag über den Dateinamen in der Excel-Spalte (Groß-/Kleinschreibung, Pfad und „.pdf“ egal).
+        Die Dateien werden nur in diesem Browser gelesen und nicht auf den Server übertragen.</p>
+    </section>
+
+    <section>
+      <h2>Druckbogen</h2>
+      <label>Maschine <select id="machine"></select></label>
+      <div class="actions" style="margin-top:6px;flex-wrap:wrap">
+          <button type="button" id="btn-machine-save" title="Aktuelle Einstellung als Maschine in diesem Browser speichern">Speichern …</button>
+          <button type="button" id="btn-machine-del" title="Gewählte Maschine aus diesem Browser löschen">Löschen</button>
+          <button type="button" id="btn-machine-copy" title="Eintrag für die zentrale Vorlagendatei maschinen.json erzeugen">Als Vorlage kopieren</button>
+      </div>
+      <p class="hint" id="machine-info"></p>
+      <label style="margin-top:8px">Bogenformat <select id="sheetPreset"></select></label>
+      <div class="row" style="margin-top:8px">
+        <label>Breite (Greiferkante) mm <input id="sheetW" type="number" min="1" step="0.1"></label>
+        <label>Höhe mm <input id="sheetH" type="number" min="1" step="0.1"></label>
+      </div>
+      <label>Laufrichtung des Papiers
+        <select id="sheetGrain">
+          <option value="h">parallel zur Bogenhöhe</option>
+          <option value="w">parallel zur Bogenbreite</option>
+        </select>
+      </label>
+      <div class="row" style="margin-top:8px">
+        <label>Greiferrand mm <input id="mGripper" type="number" min="0" step="0.1"></label>
+        <label>Hinterkante mm <input id="mTail" type="number" min="0" step="0.1"></label>
+      </div>
+      <div class="row">
+        <label>Seite links mm <input id="mLeft" type="number" min="0" step="0.1"></label>
+        <label>Seite rechts mm <input id="mRight" type="number" min="0" step="0.1"></label>
+      </div>
+      <div class="row three">
+        <label>Farbkontrollstreifen
+          <select id="strip">
+            <option value="none">kein</option>
+            <option value="front">frei (bester Platz)</option>
+            <option value="gripper">an der Greiferkante</option>
+            <option value="tail">an der Hinterkante</option>
+          </select>
+        </label>
+        <label>Streifenhöhe mm <input id="stripH" type="number" min="0" step="0.1"></label>
+        <label>Abstand zu Nutzen mm <input id="stripGap" type="number" min="0" step="0.1"></label>
+      </div>
+      <label>Streifen erlaubt bis % der Bogenhöhe (ab Greiferkante) <input id="stripZone" type="number" min="1" max="100" step="0.1"></label>
+      <p class="hint">„Frei“: der Streifen darf auch zwischen zwei Nutzenreihen liegen (Abstand zu den Nutzen auf beiden Seiten); gesucht wird je Form der Platz mit dem kürzesten Lauf. 66,7 % = vordere zwei Drittel.</p>
+      <div class="row">
+        <label>Standard-Beschnitt rundum mm <input id="bleed" type="number" min="0" step="0.1" title="für Endformate ohne Eintrag in „Beschnitt je Endformat“"></label>
+        <label>Steg zwischen Nutzen mm <input id="gap" type="number" min="0" step="0.1"></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Beschnitt je Endformat (Kopf / Fuß / Seite)</h2>
+      <table id="formats">
+        <thead><tr><th class="num">Breite</th><th class="num">Höhe</th><th class="num">Kopf</th><th class="num">Fuß</th><th class="num">Seite</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="actions" style="margin-top:6px">
+        <button type="button" id="btn-format-add" title="Neues Endformat (vorbelegt mit dem ersten Auftrag ohne Eintrag)">+ Format</button>
+        <button type="button" id="btn-format-copy" title="Alle Einträge als Inhalt für formate.json auf dem Server">Als Vorlage kopieren</button>
+      </div>
+      <p class="hint" id="formatsInfo"></p>
+      <p class="hint">Gilt für Aufträge mit genau diesem Endformat (±0,5 mm, Breite × Höhe wie im Auftrag). Kopf = obere Kante des Endformats, wie die PDF sie zeigt.
+        Die Werte sind zugleich der Mindest-Beschnitt der PDF je Kante und die Zugabe um den Nutzen auf dem Bogen.
+        Auf dem Bogen liegt der Kopf ungedreht hinten (weg vom Greifer), gedreht links. Formate ohne Eintrag: Standard-Beschnitt rundum.</p>
+    </section>
+
+    <section>
+      <h2>Druck und Kosten</h2>
+      <div class="row">
+        <label>Farben Vorderseite <input id="colorsFront" type="number" min="0" step="1"></label>
+        <label>Farben Rückseite <input id="colorsBack" type="number" min="0" step="1"></label>
+      </div>
+      <div class="row three">
+        <label>Plattenpreis € <input id="platePrice" type="number" min="0" step="0.01"></label>
+        <label>Papier € je Bogen <input id="sheetPrice" type="number" min="0" step="0.001"></label>
+        <label>Rüstkosten € je Form <input id="makeready" type="number" min="0" step="1"></label>
+      </div>
+      <div class="row three">
+        <label>Zuschuss % <input id="wastePct" type="number" min="0" step="0.1"></label>
+        <label>Zuschuss Bogen je Form <input id="wasteFix" type="number" min="0" step="1"></label>
+        <label>Höchstens Formen <input id="maxForms" type="number" min="0" step="1" placeholder="alle"></label>
+      </div>
+      <div class="row">
+        <label>Druck € je 1000 Bogen <input id="pressRate" type="number" min="0" step="0.1" title="Maschinenzeit im Fortdruck, auf alle Bogen inkl. Zuschuss"></label>
+        <label>Überdruck höchstens % je Auftrag <input id="maxOverPct" type="number" min="0" step="0.1" placeholder="unbegrenzt"></label>
+      </div>
+      <p class="hint">Platten je Form = Farben vorne + hinten (Farbigkeit des Auftrags, sonst die Werte oben). Rüstkosten (Maschinenzeit fürs Einrichten) machen jede zusätzliche Form teurer;
+        Druck € je 1000 Bogen bewertet die Laufzeit (bei Schön- und Widerdruck in zwei Durchgängen den doppelten Satz eintragen). 0 = nicht berechnet.
+        Überdruck höchstens %: kein Auftrag bekommt mehr als so viel Prozent über seiner Auflage (auf die Nettobogen); leer = beliebig.</p>
+    </section>
+  </div>
+
+  <div id="output">
+    <div class="stats" id="stats"></div>
+    <section>
+      <h2>Varianten nach Anzahl Formen</h2>
+      <table>
+        <thead><tr><th>Formen</th><th class="num">Platten</th><th class="num">Bogen gesamt</th><th class="num">Überdruck Stück</th><th class="num">Platten €</th><th class="num">Papier €</th><th class="num">Rüsten €</th><th class="num">Druck €</th><th class="num">Gesamt €</th></tr></thead>
+        <tbody id="plans"></tbody>
+      </table>
+      <p class="hint">Zeile anklicken, um die Aufteilung zu sehen. Für jede Anzahl Formen ist die günstigste gefundene Aufteilung gezeigt.</p>
+    </section>
+    <section id="checkSection" hidden>
+      <h2>Prüfung der PDFs</h2>
+      <table id="checks">
+        <thead><tr><th>Auftrag</th><th>PDF-Datei</th><th class="num">Seiten</th><th class="num">Endformat PDF</th><th class="num">Beschnitt K/F/L/R</th><th class="num">Soll K/F/S</th><th>Ergebnis</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div id="orphans"></div>
+      <p class="hint">Geprüft: Endformat (TrimBox) = Auftragsformat, Beschnitt (BleedBox) je Kante ≥ Soll, Seitenzahl (2 bei Rückseitenfarben). Fehlt die TrimBox, wird das Endformat mittig in der Seite angenommen.</p>
+    </section>
+    <div id="forms"></div>
+  </div>
+</main>
+
+<script src="maschinen.js"></script>
+<script src="xlsx.js"></script>
+<script src="pdfinfo.js"></script>
+<script>
+"use strict";
+
+// ---------- presets and defaults ----------
+const SHEET_PRESETS = [
+  ["SRA3", 450, 320], ["SRA2", 640, 450], ["SRA1", 900, 640],
+  ["50 × 70 cm", 700, 500], ["52 × 72 cm", 720, 520], ["61 × 86 cm", 860, 610],
+  ["63 × 88 cm", 880, 630], ["64 × 90 cm", 900, 640], ["70 × 100 cm", 1000, 700],
+  ["72 × 102 cm", 1020, 720],
+];
+const DEFAULTS = {
+  sheetW: 1000, sheetH: 700, sheetGrain: "w",
+  mGripper: 10, mTail: 5, mLeft: 5, mRight: 5, strip: "front", stripH: 6, stripGap: 2, stripZone: 66.7, bleed: 3, gap: 0,
+  colorsFront: 4, colorsBack: 4, platePrice: 15, sheetPrice: 0.12, makeready: 0,
+  wastePct: 3, wasteFix: 50, maxForms: "", pressRate: 0, maxOverPct: "",
+};
+const DEFAULT_JOBS = [
+  { name: "Flyer A", w: 148, h: 210, qty: 20000, grain: "any" },
+  { name: "Flyer B", w: 148, h: 210, qty: 10000, grain: "any" },
+  { name: "Flyer C", w: 148, h: 210, qty: 5000, grain: "any" },
+  { name: "Flyer D", w: 148, h: 210, qty: 2500, grain: "any" },
+  { name: "Postkarte", w: 148, h: 105, qty: 3000, grain: "any" },
+];
+const FIELDS = Object.keys(DEFAULTS);
+const STORE_KEY = "sammelform.v1";
+
+const EPS = 1e-9;
+const COLORS = ["#6ea8f5", "#7fcf9f", "#f2b86b", "#c49be8", "#f28b8b", "#6fd0cf", "#d8d36b", "#f5a3d0", "#a3b4c9", "#b5e07a",
+                "#9ec5ff", "#ffcf99", "#d2b48c", "#e6a3a3", "#99d6b3", "#c7c7f2"];
+const letter = i => String.fromCharCode(65 + (i % 26)) + (i >= 26 ? Math.floor(i / 26) : "");
+
+// ---------- geometry ----------
+
+/** How many cells of size `cell` fit into `length` with `gap` between neighbouring cells. */
+function fitCount(length, cell, gap) {
+  if (cell <= 0 || length + EPS < cell) return 0;
+  return Math.floor((length + gap + EPS) / (cell + gap));
+}
+
+/** Which orientations the grain rule allows. Upright = item height along the sheet height. */
+function grainRule(sheetGrain, itemGrain) {
+  if (itemGrain === "any") return { up: true, rot: true };
+  const up = itemGrain === sheetGrain;
+  return { up, rot: !up };
+}
+
+/** Printable area inside the margins, in sheet coordinates (x from the left edge, y from the gripper edge). */
+function marginArea(p) {
+  return { x: p.mLeft, y: p.mGripper, w: p.sheetW - p.mLeft - p.mRight, h: p.sheetH - p.mGripper - p.mTail };
+}
+
+const hasStrip = p => p.strip !== "none" && p.stripH > 0;
+/** Furthest point from the gripper edge the strip may reach (mm). */
+const stripLimit = p => (p.stripZone > 0 ? Math.min(p.stripZone, 100) : 100) / 100 * p.sheetH;
+
+/**
+ * Where the colour strip may go and what it leaves for the items. Returns a list of candidates
+ * { strip: {x, y, w, h} | null, areas: [rect, ...] } in sheet coordinates. The strip runs across the printable
+ * width; on every side where items adjoin it keeps stripGap. "front" tries the gripper margin, every row
+ * boundary of the given cell heights (dims, incl. bleed) and the furthest allowed position, all within stripLimit.
+ */
+function stripLayouts(p, dims) {
+  const m = marginArea(p);
+  if (!hasStrip(p)) return [{ strip: null, areas: [m] }];
+  const H = p.stripH, gp = p.stripGap, top = m.y + m.h, limit = stripLimit(p) + EPS;
+  const band = y => ({ x: m.x, y, w: m.w, h: H });
+  const at = y => {   // strip with its lower edge at y
+    const areas = [];
+    if (y - gp > m.y + EPS) areas.push({ x: m.x, y: m.y, w: m.w, h: y - gp - m.y });
+    const upY = y + H + (y + H < top - EPS ? gp : 0);
+    if (top - upY > EPS) areas.push({ x: m.x, y: upY, w: m.w, h: top - upY });
+    return { strip: band(y), areas };
+  };
+  if (p.strip === "gripper") return [at(m.y)];
+  if (p.strip === "tail") return [at(top - H)];
+  const ys = new Set([m.y, limit - EPS - H]);
+  for (const d of dims) {
+    if (!(d > 0)) continue;
+    for (let k = 1; ; k++) {
+      const y = m.y + k * d + (k - 1) * p.gap + gp;
+      if (y + H > limit) break;
+      ys.add(y);
+    }
+  }
+  return [...ys].map(y => Math.round(y * 1000) / 1000)
+    .filter((y, i, a) => y >= m.y - EPS && y + H <= limit && y + H <= top + EPS && a.indexOf(y) === i)
+    .sort((a, b) => a - b).map(at);
+}
+
+/**
+ * Best layout of one cell size (incl. bleed) in the area: uniform upright, uniform rotated, or two blocks
+ * (upright + rotated) split by one straight cut. Returns cell rectangles relative to the area.
+ */
+function uniformLayout(area, cw, ch, g, allow) {
+  const grid = (W, H, w, h, rotated, ox, oy) => {
+    const cols = fitCount(W, w, g), rows = fitCount(H, h, g), items = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++)
+      items.push({ x: ox + c * (w + g), y: oy + r * (h + g), w, h, rotated });
+    return items;
+  };
+  const used = (n, cell) => n > 0 ? n * cell + (n - 1) * g : 0;
+  let best = [];
+  const consider = items => { if (items.length > best.length) best = items; };
+  if (allow.up) consider(grid(area.w, area.h, cw, ch, false, 0, 0));
+  if (allow.rot) consider(grid(area.w, area.h, ch, cw, true, 0, 0));
+  if (allow.up && allow.rot) {
+    for (const [fr, fw, fh, sw, sh] of [[false, cw, ch, ch, cw], [true, ch, cw, cw, ch]]) {
+      for (let k = 1; k < fitCount(area.w, fw, g); k++) {
+        const lw = used(k, fw);
+        consider([...grid(lw, area.h, fw, fh, fr, 0, 0), ...grid(area.w - lw - g, area.h, sw, sh, !fr, lw + g, 0)]);
+      }
+      for (let k = 1; k < fitCount(area.h, fh, g); k++) {
+        const lh = used(k, fh);
+        consider([...grid(area.w, lh, fw, fh, fr, 0, 0), ...grid(area.w, area.h - lh - g, sw, sh, !fr, 0, lh + g)]);
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Guillotine bin packing (every placement leaves cuttable free rectangles). pieces: [{w, h, up, rot, job}],
+ * w/h incl. bleed. The gap is added to every piece and to the bin, so neighbours keep it.
+ * areas: one or more rectangles (split by the colour strip). Returns placed cells in the areas' coordinates,
+ * tagged with their area index a, or null if not all pieces fit.
+ */
+function guillotinePack(areas, g, pieces) {
+  const orders = [
+    (a, b) => b.w * b.h - a.w * a.h,
+    (a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h),
+    (a, b) => b.h - a.h || b.w - a.w,
+    (a, b) => b.w - a.w || b.h - a.h,
+  ];
+  for (const order of orders) {
+    for (const shorterAxis of [true, false]) {
+      const res = packOnce(areas, g, [...pieces].sort(order), shorterAxis);
+      if (res) return res;
+    }
+  }
+  return null;
+}
+
+function packOnce(areas, g, pieces, shorterAxis) {
+  let free = areas.map((a, i) => ({ x: a.x, y: a.y, w: a.w + g, h: a.h + g, a: i }));
+  const placed = [];
+  for (const pc of pieces) {
+    let best = null;
+    for (const fr of free) {
+      for (const rotated of [false, true]) {
+        if (rotated ? !pc.rot : !pc.up) continue;
+        const w = (rotated ? pc.h : pc.w) + g, h = (rotated ? pc.w : pc.h) + g;
+        if (w > fr.w + EPS || h > fr.h + EPS) continue;
+        const leftover = fr.w * fr.h - w * h, shortSide = Math.min(fr.w - w, fr.h - h);
+        if (!best || leftover < best.leftover - EPS || (Math.abs(leftover - best.leftover) <= EPS && shortSide < best.shortSide))
+          best = { fr, w, h, rotated, leftover, shortSide };
+      }
+    }
+    if (!best) return null;
+    const { fr, w, h } = best;
+    placed.push({ x: fr.x, y: fr.y, w: w - g, h: h - g, rotated: best.rotated, job: pc.job, a: fr.a });
+    const rw = fr.w - w, rh = fr.h - h;
+    const horizontal = shorterAxis ? rw <= rh : rw > rh;
+    const pieceAbove = horizontal ? { x: fr.x, y: fr.y + h, w: fr.w, h: rh, a: fr.a } : { x: fr.x, y: fr.y + h, w: w, h: rh, a: fr.a };
+    const pieceRight = horizontal ? { x: fr.x + w, y: fr.y, w: rw, h: h, a: fr.a } : { x: fr.x + w, y: fr.y, w: rw, h: fr.h, a: fr.a };
+    free = free.filter(f => f !== fr);
+    for (const f of [pieceAbove, pieceRight]) if (f.w > EPS && f.h > EPS) free.push(f);
+  }
+  return placed;
+}
+
+// ---------- one form ----------
+
+/** Copies per job for a run length R: just enough that every job reaches its quantity. */
+const copiesFor = (jobs, R) => jobs.map(j => Math.ceil(j.qty / R - EPS));
+
+/** Actual run for given copies: the job that needs the most sheets. */
+const runFor = (jobs, copies) => Math.max(...jobs.map((j, i) => Math.ceil(j.qty / copies[i] - EPS)));
+
+/**
+ * Smallest R (≤ hi) at which the copies ceil(qty / R) fit (fits(R), grows with R) and, with an overrun limit,
+ * no job gets more than it allows. The overrun does not grow steadily with R, so after the smallest fitting R
+ * the next values at which the copies change are tried in turn; every step drops at least one copy, so there
+ * are at most as many steps as copies. Any feasible (copies, run) is found this way: at R = run the copies
+ * ceil(qty / R) are no more and the overrun no larger.
+ */
+function firstRun(jobs, p, hi, fits) {
+  let R = smallestFeasible(1, hi, fits);
+  if (R === null || !(p.maxOverPct >= 0)) return R;
+  while (R <= hi) {
+    const c = copiesFor(jobs, R), r = runFor(jobs, c);
+    if (jobs.every((j, i) => c[i] * r - j.qty <= overLimit(j, p)) && fits(R)) return R;
+    let next = Infinity;
+    c.forEach((n, i) => { if (n > 1) next = Math.min(next, Math.ceil(jobs[i].qty / (n - 1) - EPS)); });
+    R = Math.max(next, R + 1);
+  }
+  return null;
+}
+
+/** Smallest R in [lo, hi] for which feasible(R) holds; assumes feasibility grows with R. */
+function smallestFeasible(lo, hi, feasible) {
+  if (!feasible(hi)) return null;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (feasible(mid)) hi = mid; else lo = mid + 1;
+  }
+  return lo;
+}
+
+// ---------- allowances per finished format (Kopf / Fuß / Seite) ----------
+
+const sameSizeTol = (a, b) => Math.abs(a - b) <= 0.5;
+/**
+ * Allowance around a job's finished size, per edge: from the format table p.formats (exact orientation, ±0.5 mm),
+ * otherwise the default bleed on every edge. Head = top edge of the finished format (as the PDF shows it).
+ * The same values are the minimum bleed the PDF must have and the space each item takes on the sheet.
+ */
+function allowanceFor(job, p) {
+  const f = (p.formats || []).find(f => sameSizeTol(f.w, job.w) && sameSizeTol(f.h, job.h));
+  return f ? { head: f.head, foot: f.foot, side: f.side, format: f } : { head: p.bleed, foot: p.bleed, side: p.bleed, format: null };
+}
+/** Size of a job's cell on the sheet (upright): finished size plus allowances. */
+function cellOf(job, p) {
+  const a = allowanceFor(job, p);
+  return { w: job.w + 2 * a.side, h: job.h + a.head + a.foot, a };
+}
+/**
+ * Finished-format rectangle of a placed cell, in sheet coordinates (x from the left edge, y from the gripper edge).
+ * Upright: head at the back (away from the gripper). Rotated: head to the left.
+ */
+function trimOf(cell, job, p) {
+  const a = allowanceFor(job, p);
+  return cell.rotated
+    ? { x: cell.x + a.head, y: cell.y + a.side, w: job.h, h: job.w, head: "links" }
+    : { x: cell.x + a.side, y: cell.y + a.foot, w: job.w, h: job.h, head: "hinten" };
+}
+
+// ---------- groups (paper, colours, "allein") and overrun limit ----------
+
+/** Colours front/back of a job: its own "4/4", "4/0", "4c/1c", "5+5" or "4" (= 4/0), otherwise the form default. */
+function jobColors(job, p) {
+  const m = /^\s*(\d+)\s*c?\s*(?:[\/+x×]\s*(\d+)\s*c?)?\s*$/i.exec(String(job.colors ?? ""));
+  return m ? { front: +m[1], back: m[2] === undefined ? 0 : +m[2] } : { front: p.colorsFront, back: p.colorsBack };
+}
+const colorsText = c => `${c.front}/${c.back}`;
+/** Jobs share a form only with the same key: same paper/group text (case and spaces ignored) and the same colours. */
+function groupKey(job, i, p) {
+  if (job.solo) return "#" + i;
+  return String(job.paper ?? "").trim().toLowerCase().replace(/\s+/g, " ") + "|" + colorsText(jobColors(job, p));
+}
+/** Highest allowed overrun of a job in pieces on the net sheets; Infinity without a limit. */
+const overLimit = (job, p) => p.maxOverPct >= 0 ? Math.floor(job.qty * p.maxOverPct / 100 + EPS) : Infinity;
+
+/**
+ * Plans one form for a set of jobs: the shortest run at which every job gets at least its quantity.
+ * Tries every allowed position of the colour strip and keeps the shortest run (first one on a tie).
+ * Returns { run, copies, cells (sheet coords, job = index in jobs or null), freeSlots, strip } or null.
+ */
+function planForm(jobs, p) {
+  const dims = [...new Set(jobs.flatMap(j => { const c = cellOf(j, p); return [c.w, c.h]; }))];
+  let best = null;
+  for (const cand of stripLayouts(p, dims)) {
+    const res = planIn(jobs, p, cand.areas, best ? best.run - 1 : null);
+    if (res && (!best || res.run < best.run)) best = { ...res, strip: cand.strip };
+  }
+  return best;
+}
+
+/** Plans the jobs into the given areas; maxRun (optional) skips anything that cannot beat it. */
+function planIn(jobs, p, areas, maxRun) {
+  areas = areas.filter(a => a.w > EPS && a.h > EPS);
+  if (!areas.length) return null;
+  const g = p.gap;
+  const cells0 = jobs.map(j => cellOf(j, p));
+  const maxQty = Math.max(...jobs.map(j => j.qty));
+  const hi = maxRun ? Math.min(maxRun, maxQty) : maxQty;
+  if (hi < 1) return null;
+  const sameSize = cells0.every(c => c.w === cells0[0].w && c.h === cells0[0].h)
+    && jobs.every(j => j.w === jobs[0].w && j.h === jobs[0].h);
+  let cells, copies, run, freeSlots = 0;
+
+  if (sameSize) {
+    const allow = jobs.reduce((a, j) => { const r = grainRule(p.sheetGrain, j.grain); return { up: a.up && r.up, rot: a.rot && r.rot }; }, { up: true, rot: true });
+    if (allow.up || allow.rot) {
+      const slots = areas.flatMap((ar, ai) => uniformLayout(ar, cells0[0].w, cells0[0].h, g, allow)
+        .map(s => ({ ...s, x: s.x + ar.x, y: s.y + ar.y, a: ai })));
+      if (slots.length < jobs.length) return null;
+      run = firstRun(jobs, p, hi, R => copiesFor(jobs, R).reduce((s, n) => s + n, 0) <= slots.length);
+      if (run === null) return null;
+      copies = copiesFor(jobs, run);
+      let k = 0;
+      cells = slots.map(s => ({ ...s, job: null }));
+      copies.forEach((n, ji) => { for (let c = 0; c < n; c++) cells[k++].job = ji; });
+      freeSlots = slots.length - k;
+      cells = cells.filter(c => c.job !== null).concat(cells.filter(c => c.job === null));
+    }
+  }
+  if (!cells) {
+    const piecesFor = R => copiesFor(jobs, R).flatMap((n, ji) => {
+      const j = jobs[ji], r = grainRule(p.sheetGrain, j.grain), c = cells0[ji];
+      return Array.from({ length: n }, () => ({ w: c.w, h: c.h, up: r.up, rot: r.rot, job: ji }));
+    });
+    const cache = new Map();
+    const pack = R => { if (!cache.has(R)) cache.set(R, guillotinePack(areas, g, piecesFor(R))); return cache.get(R); };
+    run = firstRun(jobs, p, hi, R => pack(R) !== null);
+    if (run === null) return null;
+    copies = copiesFor(jobs, run);
+    cells = pack(run);
+  }
+  run = runFor(jobs, copies);   // copies may allow a shorter run
+  // centre each area's layout across the sheet width (gripper side stays fixed)
+  const shifts = areas.map((ar, ai) => {
+    const used = cells.filter(c => c.a === ai && (c.job !== null || freeSlots));
+    if (!used.length) return 0;
+    const maxX = Math.max(...used.map(c => c.x + c.w)), minX = Math.min(...used.map(c => c.x));
+    return ar.x + (ar.w - (maxX - minX)) / 2 - minX;
+  });
+  cells = cells.map(c => ({ ...c, x: c.x + shifts[c.a] }));
+  return { run, copies, cells, freeSlots };
+}
+
+/** Cost of one form; col = colours of its group (plates = front + back). Press time is charged on all sheets incl. waste. */
+function costOfForm(form, p, col) {
+  const waste = Math.ceil(form.run * p.wastePct / 100 - EPS) + p.wasteFix;
+  const sheets = form.run + waste;
+  const plates = col.front + col.back;
+  return { waste, sheets, plates, plateCost: plates * p.platePrice, paperCost: sheets * p.sheetPrice, makereadyCost: p.makeready,
+           pressCost: sheets / 1000 * (p.pressRate || 0) };
+}
+
+// ---------- optimisation over forms ----------
+
+/**
+ * Splits the jobs into forms. Jobs of different groups (paper/group text, colours, "allein") never share a form:
+ * each group is optimised on its own, then the cheapest combination of the groups is taken for each total number
+ * of forms. Returns plans for every number of forms that works.
+ */
+function optimise(jobs, p) {
+  const groups = new Map();
+  jobs.forEach((j, i) => { const k = groupKey(j, i, p); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); });
+  const maxK = p.maxForms > 0 ? Math.min(p.maxForms, jobs.length) : jobs.length;
+  let comb = [{ total: 0, parts: [] }];   // comb[k] = cheapest cover of the groups so far with k forms
+  for (const idx of groups.values()) {
+    const g = optimiseGroup(jobs, idx, p, maxK), next = [];
+    comb.forEach((a, ka) => {
+      if (!a) return;
+      g.forEach((b, kb) => {
+        if (!b || ka + kb > maxK) return;
+        const total = a.total + b.total;
+        if (!next[ka + kb] || total < next[ka + kb].total - EPS) next[ka + kb] = { total, parts: [...a.parts, ...b.parts] };
+      });
+    });
+    comb = next;
+  }
+  const plans = [];
+  for (let k = 1; k <= maxK; k++) if (comb[k]) plans.push(summarise(comb[k].parts, jobs, p));
+  return plans;
+}
+
+/**
+ * One group: jobs sorted by quantity (jobs with similar quantities belong together), every contiguous run of jobs
+ * planned once, and a dynamic programme finds the cheapest split for each number of forms.
+ * Returns an array indexed by the number of forms ({ total, parts } or null).
+ */
+function optimiseGroup(jobs, idx, p, maxK) {
+  const order = [...idx].sort((a, b) => jobs[b].qty - jobs[a].qty);
+  const n = order.length, first = jobs[order[0]];
+  const col = jobColors(first, p), paper = String(first.paper ?? "").trim(), solo = !!first.solo;
+  const seg = {};
+  const segment = (i, j) => {   // jobs order[i..j-1]
+    const key = i + "," + j;
+    if (!(key in seg)) {
+      const members = order.slice(i, j);
+      const form = planForm(members.map(k => jobs[k]), p);
+      if (!form) seg[key] = null;
+      else {
+        const c = costOfForm(form, p, col);
+        seg[key] = { members, form, col, paper, solo, ...c, total: c.plateCost + c.paperCost + c.makereadyCost + c.pressCost };
+      }
+    }
+    return seg[key];
+  };
+  const K = Math.min(maxK, n);
+  // best[k][j] = cheapest cover of the first j sorted jobs with k forms
+  const best = Array.from({ length: K + 1 }, () => Array(n + 1).fill(null));
+  best[0][0] = { total: 0, parts: [] };
+  for (let k = 1; k <= K; k++)
+    for (let j = k; j <= n; j++)
+      for (let i = k - 1; i < j; i++) {
+        const prev = best[k - 1][i], s = prev && segment(i, j);
+        if (!s) continue;
+        const total = prev.total + s.total;
+        if (!best[k][j] || total < best[k][j].total - EPS) best[k][j] = { total, parts: [...prev.parts, s] };
+      }
+  return Array.from({ length: K + 1 }, (_, k) => k ? best[k][n] : null);
+}
+
+function summarise(parts, jobs, p) {
+  const sum = f => parts.reduce((s, x) => s + x[f], 0);
+  const over = parts.reduce((s, x) => s + x.members.reduce((t, ji, i) => t + x.form.copies[i] * x.form.run - jobs[ji].qty, 0), 0);
+  return {
+    forms: parts.length, parts, plates: sum("plates"), sheets: sum("sheets"), over,
+    plateCost: sum("plateCost"), paperCost: sum("paperCost"), makereadyCost: sum("makereadyCost"), pressCost: sum("pressCost"),
+    total: sum("plateCost") + sum("paperCost") + sum("makereadyCost") + sum("pressCost"),
+  };
+}
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+const fmt = (n, d = 0) => n.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = v => parseFloat(String(v).replace(",", "."));
+let jobs = [];
+let shownForms = null;
+let shownPlan = null;                 // the plan on screen (for the CSV export)
+const pdfs = new Map();               // normalised file name → { name, info } | { name, error }
+let pdfReading = 0;
+let formatsLocal = [];                // [{ w, h, head, foot, side }] kept in this browser
+let formatsCentral = [], formatsState = "loading";
+// Standard finished formats for the format menu in the job list (width × height in mm, as the product is viewed)
+const STD_FORMATS = [
+  ["A3 hoch", 297, 420], ["A3 quer", 420, 297], ["A4 hoch", 210, 297], ["A4 quer", 297, 210],
+  ["A5 hoch", 148, 210], ["A5 quer", 210, 148], ["A6 hoch", 105, 148], ["A6 quer", 148, 105],
+  ["A7 hoch", 74, 105], ["A7 quer", 105, 74], ["DL hoch", 99, 210], ["DL quer", 210, 99],
+  ["Visitenk. quer", 85, 55], ["Visitenk. hoch", 55, 85],
+  ["Quadrat", 210, 210], ["Quadrat", 148, 148], ["Quadrat", 120, 120], ["Quadrat", 100, 100],
+].map(([name, w, h]) => ({ name, w, h }));
+let ownFormats = [];                  // [{ name, w, h }] kept in this browser
+const OWN_KEY = "druckvorstufe.eigeneFormate";
+function saveOwn() { try { localStorage.setItem(OWN_KEY, JSON.stringify(ownFormats)); } catch (e) { /* ignore */ } }
+/** Groups for the format menu: [label, [{ name, w, h }]]; house formats = named entries of formate.json. */
+function formatGroups() {
+  return [
+    ["Standard", STD_FORMATS],
+    ["Eigene", ownFormats.filter(f => f.w > 0 && f.h > 0)],
+    ["Hausformate (Server)", formatsCentral.filter(f => f.name)],
+  ].filter(([, list]) => list.length);
+}
+/** Menu value of a job's size: "group:index" of the first format of that size, or "" (own size). */
+function formatKey(job) {
+  for (const [gi, [, list]] of formatGroups().entries()) {
+    const k = list.findIndex(f => sameSizeTol(f.w, job.w) && sameSizeTol(f.h, job.h));
+    if (k >= 0) return `${gi}:${k}`;
+  }
+  return "";
+}
+function renderOwnFormats() {
+  const tbody = $("ownFormats").querySelector("tbody");
+  tbody.innerHTML = ownFormats.map((f, i) => `<tr data-i="${i}">
+      <td><input data-f="name" value="${esc(f.name || "")}"></td>
+      <td><input data-f="w" type="number" min="1" step="0.1" value="${Number.isFinite(f.w) ? f.w : ""}"></td>
+      <td><input data-f="h" type="number" min="1" step="0.1" value="${Number.isFinite(f.h) ? f.h : ""}"></td>
+      <td><button type="button" class="icon" title="Format entfernen" data-del="${i}">✕</button></td></tr>`).join("") ||
+    `<tr><td colspan="4" class="hint">Noch keine eigenen Formate.</td></tr>`;
+  tbody.querySelectorAll("input").forEach(el => el.addEventListener("input", () => {
+    const f = el.dataset.f;
+    ownFormats[+el.closest("tr").dataset.i][f] = f === "name" ? el.value : num(el.value);
+    saveOwn();
+  }));
+  tbody.querySelectorAll("input").forEach(el => el.addEventListener("change", () => renderJobRows()));
+  tbody.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
+    ownFormats.splice(+b.dataset.del, 1); saveOwn(); renderOwnFormats(); renderJobRows();
+  }));
+}
+const FORMATS_KEY = "druckvorstufe.formate";
+
+// ---------- format table (allowances per finished format) ----------
+
+/** Central entries from formate.json use German keys (breite, hoehe, kopf, fuss, seite). */
+function cleanFormats(list, german) {
+  if (!Array.isArray(list)) return [];
+  return list.flatMap(e => {
+    if (!e || typeof e !== "object") return [];
+    const v = german ? { w: e.breite, h: e.hoehe, head: e.kopf, foot: e.fuss, side: e.seite, name: e.name }
+                     : { w: e.w, h: e.h, head: e.head, foot: e.foot, side: e.side };
+    const n = k => Number(String(v[k]).replace(",", "."));
+    const out = { w: n("w"), h: n("h"), head: n("head"), foot: n("foot"), side: n("side") };
+    if (!(out.w > 0 && out.h > 0) || ["head", "foot", "side"].some(k => !(out[k] >= 0))) return [];
+    if (typeof v.name === "string" && v.name.trim()) out.name = v.name.trim();
+    return [out];
+  });
+}
+/** All formats; a local entry replaces a central one of the same size. */
+function allFormats() {
+  const local = formatsLocal.filter(f => f.w > 0 && f.h > 0);
+  return [...local, ...formatsCentral.filter(c => !local.some(l => sameSizeTol(l.w, c.w) && sameSizeTol(l.h, c.h)))];
+}
+function saveFormats() { try { localStorage.setItem(FORMATS_KEY, JSON.stringify(formatsLocal)); } catch (e) { /* ignore */ } }
+async function loadCentralFormats() {
+  try {
+    const r = await fetch("formate.json", { cache: "no-cache" });
+    if (!r.ok) formatsState = "missing";
+    else {
+      try { const d = await r.json(); formatsCentral = cleanFormats(Array.isArray(d) ? d : d && d.formate, true); formatsState = "ok"; }
+      catch (e) { formatsState = "broken"; }
+    }
+  } catch (e) { formatsState = "missing"; }
+  renderFormats(); renderJobRows(); schedule();
+}
+function renderFormats() {
+  const tbody = $("formats").querySelector("tbody");
+  const shadowed = c => formatsLocal.some(l => sameSizeTol(l.w, c.w) && sameSizeTol(l.h, c.h));
+  const fmtMm = v => fmt(v, v % 1 ? 1 : 0);
+  tbody.innerHTML = formatsLocal.map((f, i) => `
+    <tr data-i="${i}">${["w", "h", "head", "foot", "side"].map(k => `<td><input data-f="${k}" type="number" min="0" step="0.1" value="${Number.isFinite(f[k]) ? f[k] : ""}"></td>`).join("")}
+      <td><button type="button" class="icon" title="Eintrag entfernen" data-del="${i}">✕</button></td></tr>`).join("") +
+    formatsCentral.map(c => `<tr class="central" title="${shadowed(c) ? "durch eigenen Eintrag ersetzt" : "zentral (formate.json)"}">
+      <td class="num">${fmtMm(c.w)}</td><td class="num">${fmtMm(c.h)}</td><td class="num">${fmtMm(c.head)}</td><td class="num">${fmtMm(c.foot)}</td><td class="num">${fmtMm(c.side)}</td>
+      <td>${shadowed(c) ? "<s>zentral</s>" : "zentral"}</td></tr>`).join("");
+  tbody.querySelectorAll("input").forEach(el => el.addEventListener("input", () => {
+    formatsLocal[+el.closest("tr").dataset.i][el.dataset.f] = num(el.value); saveFormats(); shownForms = null; schedule();
+  }));
+  tbody.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
+    formatsLocal.splice(+b.dataset.del, 1); saveFormats(); renderFormats(); shownForms = null; schedule();
+  }));
+  $("formatsInfo").textContent = {
+    loading: "Zentrale Formate werden geladen …",
+    ok: `${formatsCentral.length} zentrale ${formatsCentral.length === 1 ? "Eintrag" : "Einträge"} (formate.json); eigene Einträge gelten nur in diesem Browser.`,
+    missing: "Keine zentralen Formate (formate.json fehlt oder Datei lokal geöffnet); eigene Einträge gelten nur in diesem Browser.",
+    broken: "formate.json ist fehlerhaft (kein gültiges JSON) – zentrale Formate ignoriert.",
+  }[formatsState];
+}
+
+// ---------- Excel import ----------
+
+const normFile = name => String(name || "").split(/[\\/]/).pop().trim().toLowerCase().replace(/\.pdf$/, "");
+/** German number: "1.234,5" → 1234.5, "10.000" → 10000 (integer), "148,5" → 148.5; numbers pass through. */
+function numDE(v, integer) {
+  if (typeof v === "number") return v;
+  let t = String(v ?? "").trim().replace(/\s|mm$/gi, "");
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) || (integer && /^\d+\.\d{3}$/.test(t))) t = t.replace(/\./g, "");
+  return parseFloat(t.replace(",", "."));
+}
+const IMPORT_FIELDS = [
+  ["file", "PDF-Datei", ["pdf", "pdf-datei", "datei", "dateiname", "file", "filename"]],
+  ["nr", "Auftragsnummer", ["auftragsnr", "auftrags-nr", "auftragsnummer", "auftrag nr", "auftrag-nr", "jobnr", "job-nr", "nr", "nummer", "job"]],
+  ["qty", "Auflage", ["auflage", "menge", "stück", "stueck", "stk", "anzahl", "exemplare"]],
+  ["grain", "Laufrichtung", ["laufrichtung", "lr", "faserlauf"]],
+  ["w", "Breite", ["breite", "b", "width", "format b", "b mm", "b (mm)"]],
+  ["h", "Höhe", ["höhe", "hoehe", "h", "height", "format h", "h mm", "h (mm)"]],
+  ["paper", "Papier", ["papier", "papiersorte", "material", "bedruckstoff", "sorte", "papier/grammatur"]],
+  ["colors", "Farbigkeit", ["farbigkeit", "farben", "farbe", "druckfarben"]],
+  ["group", "Gruppe (Termin, Veredelung …)", ["gruppe", "termin", "liefertermin", "veredelung", "lack"]],
+  ["format", "Format (B × H)", ["endformat", "format", "format b x h"]],
+  ["name", "Bezeichnung", ["bezeichnung", "name", "titel", "produkt", "artikel", "beschreibung", "auftrag"]],
+];
+/** Picks a column for each field from the header texts: exact synonym first, then "contains"; each column once. */
+function autoMap(headers) {
+  const h = headers.map(x => String(x ?? "").trim().toLowerCase());
+  const used = new Set(), map = {};
+  for (const [field, , syn] of IMPORT_FIELDS) {
+    let best = -1, score = 0;
+    h.forEach((t, ci) => {
+      if (!t || used.has(ci)) return;
+      const sc = syn.includes(t) ? 2 : syn.some(x => x.length > 2 && t.includes(x)) ? 1 : 0;
+      if (sc > score) { score = sc; best = ci; }
+    });
+    if (best >= 0) { map[field] = best; used.add(best); }
+  }
+  return map;
+}
+/** Index of the header row: the first of the first 10 rows that matches at least two field names. */
+function headerRow(rows) {
+  for (let r = 0; r < Math.min(rows.length, 10); r++)
+    if (Object.keys(autoMap(rows[r] || [])).length >= 2) return r;
+  return 0;
+}
+function rowsToJobs(rows, hr, map) {
+  const out = [];
+  let skipped = 0;
+  const cell = (row, f) => map[f] === undefined || map[f] === "" ? "" : row[map[f]] ?? "";
+  for (const row of rows.slice(hr + 1)) {
+    if (!row || !row.some(v => String(v).trim())) continue;
+    let w = numDE(cell(row, "w")), h = numDE(cell(row, "h"));
+    if (!(w > 0 && h > 0)) {
+      const m = /([\d.,]+)\s*[x×*]\s*([\d.,]+)/i.exec(String(cell(row, "format")));
+      if (m) { w = numDE(m[1]); h = numDE(m[2]); }
+    }
+    const qty = Math.round(numDE(cell(row, "qty"), true));
+    if (!(w > 0 && h > 0 && qty > 0)) { skipped++; continue; }
+    const g = String(cell(row, "grain")).trim().toLowerCase();
+    const nr = String(cell(row, "nr")).trim(), name = String(cell(row, "name")).trim();
+    const group = cell(row, "group");
+    out.push({ name: [nr, name].filter(Boolean).join(" ") || `Zeile ${out.length + 1}`, w, h, qty,
+               grain: g.startsWith("h") || g === "↕" ? "h" : g.startsWith("b") || g.startsWith("w") || g.startsWith("q") || g === "↔" ? "w" : "any",
+               file: String(cell(row, "file")).trim(),
+               paper: [String(cell(row, "paper")).trim(), isSerialDate(group) ? serialDate(group).toLocaleDateString("de-DE", { timeZone: "UTC" }) : String(group).trim()]
+                 .filter(Boolean).join(" · "),
+               colors: colorsCell(cell(row, "colors")) });
+  }
+  return { jobs: out, skipped };
+}
+/** Excel stores dates as day numbers since 1899-12-30; numbers in this range in a date-like column are dates. */
+const isSerialDate = v => typeof v === "number" && v > 20000 && v < 80000;
+const serialDate = v => new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5);
+/** Colours from Excel: German Excel turns "4/4" into the date 4 April, so a date is read back as day/month. */
+function colorsCell(v) {
+  if (isSerialDate(v)) { const d = serialDate(v); return `${d.getUTCDate()}/${d.getUTCMonth() + 1}`; }
+  return String(v ?? "").trim();
+}
+function parseCsv(text) {
+  const lines = text.replace(/^\ufeff/, "").split(/\r?\n/).filter(l => l.trim());
+  const delim = [";", "\t", ","].map(d => [d, (lines[0] || "").split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  return lines.map(l => l.split(delim).map(c => c.trim().replace(/^"(.*)"$/, "$1")));
+}
+let xlsRows = null;
+async function onExcel(file) {
+  const box = $("xlsMap");
+  try {
+    const buf = await file.arrayBuffer();
+    xlsRows = /\.xlsx$/i.test(file.name) ? await Xlsx.read(buf) : parseCsv(new TextDecoder().decode(buf));
+  } catch (e) { box.innerHTML = `<p class="error">${esc(e.message || e)}</p>`; return; }
+  const hr = headerRow(xlsRows), headers = xlsRows[hr] || [];
+  const map = autoMap(headers);
+  const ncols = Math.max(...xlsRows.map(r => r.length), 0);
+  const colName = ci => `${String.fromCharCode(65 + ci)}: ${String(headers[ci] ?? "").slice(0, 24) || "–"}`;
+  box.innerHTML = `<p class="hint">${esc(file.name)}: Überschriften in Zeile ${hr + 1}, ${Math.max(xlsRows.length - hr - 1, 0)} Zeilen darunter. Spalten zuordnen:</p>
+    <div class="map-grid">${IMPORT_FIELDS.map(([f, label]) => `<label>${label}<select data-map="${f}">
+      <option value="">– keine –</option>${Array.from({ length: ncols }, (_, ci) => `<option value="${ci}"${map[f] === ci ? " selected" : ""}>${esc(colName(ci))}</option>`).join("")}
+    </select></label>`).join("")}</div>
+    <div class="actions" style="margin-top:6px"><button type="button" id="btn-xls-apply">Aufträge übernehmen (Liste ersetzen)</button></div>
+    <p class="hint" id="xlsResult"></p>`;
+  $("btn-xls-apply").addEventListener("click", () => {
+    const m = {};
+    box.querySelectorAll("[data-map]").forEach(sel => { if (sel.value !== "") m[sel.dataset.map] = +sel.value; });
+    const res = rowsToJobs(xlsRows, hr, m);
+    if (!res.jobs.length) { $("xlsResult").innerHTML = `<span class="error">Keine gültigen Zeilen (Breite, Höhe, Auflage zugeordnet?).</span>`; return; }
+    jobs = res.jobs; renderJobRows(); shownForms = null; schedule();
+    $("xlsResult").textContent = `${res.jobs.length} Aufträge übernommen${res.skipped ? `, ${res.skipped} Zeilen ohne gültige Maße/Auflage übersprungen` : ""}.`;
+  });
+}
+
+// ---------- PDFs ----------
+
+async function onPdfs(files) {
+  pdfReading += files.length; showPdfStatus();
+  for (const file of files) {
+    try { pdfs.set(normFile(file.name), { name: file.name, info: await PdfInfo.read(await file.arrayBuffer()) }); }
+    catch (e) { pdfs.set(normFile(file.name), { name: file.name, error: e.message || String(e) }); }
+    pdfReading--; showPdfStatus();
+  }
+  renderJobRows(); schedule();
+}
+function showPdfStatus() {
+  const errors = [...pdfs.values()].filter(x => x.error).length;
+  $("pdfStatus").textContent = (pdfReading ? `Lese PDFs … noch ${pdfReading}. ` : "") +
+    (pdfs.size ? `${pdfs.size} PDF${pdfs.size === 1 ? "" : "s"} gelesen${errors ? `, ${errors} nicht lesbar` : ""}.` : pdfReading ? "" : "Noch keine PDFs geladen.");
+}
+
+/**
+ * Checks a job's PDF against its finished size and allowances. Returns { status: ok|warn|error|none, msgs, pdf, pages }.
+ * info = PdfInfo result (or null). Tolerance 0.5 mm for sizes, 0.05 mm for bleed.
+ */
+function checkPdf(job, info, p) {
+  const a = allowanceFor(job, p), msgs = [];
+  let status = "ok";
+  const bump = st => { if (st === "error" || (st === "warn" && status === "ok")) status = st; };
+  const mm = v => fmt(v, Math.abs(v % 1) > 0.01 ? 1 : 0);
+  const found = [];
+  info.pages.forEach((pg, k) => {
+    const tag = info.pages.length > 1 ? `S. ${k + 1}: ` : "";
+    let bl = pg.bleed, w = pg.w, h = pg.h;
+    if (!pg.hasTrim) {   // no TrimBox: finished size assumed centred in the page
+      const ex = (w - job.w) / 2, ey = (h - job.h) / 2;
+      if (ex >= -0.5 && ey >= -0.5 && Math.abs(ex - ey) <= 0.5) {
+        bl = { top: ey, bottom: ey, left: ex, right: ex }; w = job.w; h = job.h;
+        msgs.push(tag + "keine TrimBox – Endformat mittig angenommen"); bump("warn");
+      }
+    }
+    found.push({ w, h, bl });
+    const fits = sameSizeTol(w, job.w) && sameSizeTol(h, job.h);
+    if (!fits) {
+      const turned = sameSizeTol(w, job.h) && sameSizeTol(h, job.w);
+      msgs.push(tag + (turned ? `Seite gedreht angelegt (${mm(w)} × ${mm(h)} statt ${mm(job.w)} × ${mm(job.h)})` : `Endformat ${mm(w)} × ${mm(h)} statt ${mm(job.w)} × ${mm(job.h)} mm`));
+      bump("error"); return;
+    }
+    const short = [["Kopf", bl.top, a.head], ["Fuß", bl.bottom, a.foot], ["links", bl.left, a.side], ["rechts", bl.right, a.side]]
+      .filter(([, have, need]) => have < need - 0.05).map(([n, have, need]) => `${n} ${mm(Math.max(have, 0))} statt ${mm(need)}`);
+    if (short.length) { msgs.push(tag + "Beschnitt zu klein: " + short.join(", ") + " mm"); bump("error"); }
+  });
+  const expected = jobColors(job, p).back > 0 ? 2 : 1;
+  if (info.pages.length !== expected) {
+    msgs.push(`${info.pages.length} Seite${info.pages.length === 1 ? "" : "n"}, erwartet ${expected}${expected === 2 ? " (Vorder- und Rückseite)" : ""}`); bump("warn");
+  }
+  if (info.encrypted) { msgs.push("PDF ist verschlüsselt"); bump("warn"); }
+  return { status, msgs, pages: info.pages.length, found };
+}
+/** Check result for a job including the lookup of its file. */
+function jobCheck(job, p) {
+  if (!job.file) return { status: "none", msgs: [pdfs.size ? "keine PDF-Datei angegeben" : ""] };
+  const entry = pdfs.get(normFile(job.file));
+  if (!entry) return { status: pdfs.size ? "error" : "none", msgs: [pdfs.size ? "PDF nicht geladen" : "PDFs noch nicht geladen"] };
+  if (entry.error) return { status: "error", msgs: [entry.error], pdf: entry };
+  return { ...checkPdf(job, entry.info, p), pdf: entry };
+}
+const ST_ICON = { ok: ["✓", "st-ok"], warn: ["!", "st-warn"], error: ["✗", "st-err"], none: ["–", "st-none"] };
+const stBadge = st => `<span class="st ${ST_ICON[st][1]}">${ST_ICON[st][0]}</span>`;
+
+function renderChecks(p) {
+  const show = pdfs.size > 0 || jobs.some(j => j.file);
+  $("checkSection").hidden = !show;
+  if (!show) return;
+  const mm = v => fmt(v, Math.abs(v % 1) > 0.01 ? 1 : 0);
+  $("checks").querySelector("tbody").innerHTML = jobs.map((j, i) => {
+    const c = jobCheck(j, p), a = allowanceFor(j, p), f0 = c.found && c.found[0];
+    return `<tr data-i="${i}"><td><span class="swatch" style="background:${COLORS[i % COLORS.length]}"></span>${letter(i)} ${esc(j.name)}</td>
+      <td><input data-f="file" value="${esc(j.file || "")}" placeholder="Dateiname.pdf"></td>
+      <td class="num">${c.pages ?? "–"}</td>
+      <td class="num">${f0 ? `${mm(f0.w)} × ${mm(f0.h)}` : "–"}</td>
+      <td class="num">${f0 ? [f0.bl.top, f0.bl.bottom, f0.bl.left, f0.bl.right].map(v => mm(Math.max(v, 0))).join(" / ") : "–"}</td>
+      <td class="num" title="${a.format ? "aus Beschnitt je Endformat" : "Standard-Beschnitt"}">${mm(a.head)} / ${mm(a.foot)} / ${mm(a.side)}</td>
+      <td>${stBadge(c.status)} ${esc(c.msgs.filter(Boolean).join("; ") || (c.status === "ok" ? "in Ordnung" : ""))}</td></tr>`;
+  }).join("");
+  $("checks").querySelectorAll("input[data-f=file]").forEach(el => el.addEventListener("change", () => {
+    jobs[+el.closest("tr").dataset.i].file = el.value.trim(); renderJobRows(); schedule();
+  }));
+  const wanted = new Set(jobs.map(j => normFile(j.file)).filter(Boolean));
+  const orphans = [...pdfs.entries()].filter(([k]) => !wanted.has(k)).map(([, v]) => v.name);
+  $("orphans").innerHTML = orphans.length ? `<p class="hint"><b>PDFs ohne Auftrag:</b> ${orphans.map(esc).join(", ")}</p>` : "";
+}
+
+// ---------- positions and assignment list ----------
+
+/** Placed cells of a form with position numbers (rows from the gripper, left to right) and finished-format boxes. */
+function positionsOf(p, form, members) {
+  return form.cells.filter(c => c.job !== null)
+    .map(c => { const job = jobs[members[c.job]]; return { c, ji: members[c.job], job, t: trimOf(c, job, p) }; })
+    .sort((a, b) => (Math.round(a.c.y) - Math.round(b.c.y)) || (a.c.x - b.c.x))
+    .map((x, k) => ({ ...x, pos: k + 1 }));
+}
+function exportCsv() {
+  if (!shownPlan) return;
+  const csv = csvText(shownPlan, readParams());
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `zuordnung-${shownPlan.forms}-formen.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+/** Assignment list of a plan as CSV (semicolon, UTF-8 with BOM for Excel). */
+function csvText(plan, p) {
+  const mm = v => String(Math.round(v * 10) / 10).replace(".", ",");
+  const lines = [["Form", "Position", "Auftrag", "Papier/Gruppe", "Farben", "PDF-Datei", "Endformat B", "Endformat H", "gedreht", "Kopf", "x links mm", "y ab Greifer mm", "Kopf mm", "Fuß mm", "Seite mm", "PDF-Prüfung"]];
+  plan.parts.forEach((part, fi) => {
+    for (const x of positionsOf(p, part.form, part.members)) {
+      const a = allowanceFor(x.job, p), chk = jobCheck(x.job, p);
+      lines.push([fi + 1, x.pos, x.job.name, part.paper, colorsText(part.col), x.job.file || "", mm(x.job.w), mm(x.job.h), x.c.rotated ? "ja" : "nein", x.t.head,
+                  mm(x.t.x), mm(x.t.y), mm(a.head), mm(a.foot), mm(a.side),
+                  { ok: "in Ordnung", warn: "Hinweis", error: "Fehler", none: "nicht geprüft" }[chk.status]]);
+    }
+  });
+  return "\ufeff" + lines.map(r => r.map(v => /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(";")).join("\r\n");
+}
+
+function jobStatusTitle(j) {
+  const c = jobCheck(j, readParams());
+  return (j.file ? j.file + ": " : "") + (c.msgs.filter(Boolean).join("; ") || (c.status === "ok" ? "in Ordnung" : "keine PDF-Datei angegeben"));
+}
+function renderJobRows() {
+  const tbody = $("jobs").querySelector("tbody"), dflt = colorsText(jobColors({}, readParams()));
+  tbody.innerHTML = jobs.map((j, i) => `
+    <tr data-i="${i}">
+      <td><span class="swatch" style="background:${COLORS[i % COLORS.length]}"></span>${letter(i)} <span class="jst"></span></td>
+      <td><input data-f="name" value="${esc(j.name)}"></td>
+      <td>${formatCell(j, i)}</td>
+      <td><input data-f="qty" type="number" min="1" step="1" value="${j.qty}"></td>
+      <td><select data-f="grain" style="width:62px">
+        <option value="any"${j.grain === "any" ? " selected" : ""}>egal</option>
+        <option value="h"${j.grain === "h" ? " selected" : ""}>↕ Höhe</option>
+        <option value="w"${j.grain === "w" ? " selected" : ""}>↔ Breite</option>
+      </select></td>
+      <td><button type="button" class="icon" title="Auftrag entfernen" data-del="${i}">✕</button></td>
+    </tr>
+    <tr class="sub" data-i="${i}"><td></td><td colspan="4"><div class="wh">
+      <input data-f="paper" value="${esc(j.paper || "")}" placeholder="Papier/Gruppe" title="Papier oder Gruppe (freier Text): nur gleiche kommen auf eine Form">
+      <input data-f="colors" value="${esc(j.colors || "")}" placeholder="${dflt}" title="Farbigkeit vorne/hinten, z. B. 4/4 oder 4/0; leer = ${dflt} (wie unter „Druck und Kosten“)">
+      <label class="solo" title="Auftrag mit keinem anderen mischen (eigene Form)"><input type="checkbox" data-f="solo"${j.solo ? " checked" : ""}>allein</label>
+    </div></td><td></td></tr>`).join("");
+  tbody.querySelectorAll("input, select[data-f]").forEach(el => el.addEventListener("input", () => {
+    const i = +el.closest("tr").dataset.i, f = el.dataset.f;
+    jobs[i][f] = el.type === "checkbox" ? el.checked : ["name", "grain", "paper", "colors"].includes(f) ? el.value : num(el.value);
+    shownForms = null; schedule();
+  }));
+  tbody.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
+    jobs.splice(+b.dataset.del, 1); customRows.clear(); renderJobRows(); shownForms = null; schedule();
+  }));
+  tbody.querySelectorAll("select[data-fmt]").forEach(sel => sel.addEventListener("change", () => {
+    const i = +sel.closest("tr").dataset.i;
+    if (sel.value === "custom") { customRows.add(i); renderJobRows(); return; }
+    const [gi, k] = sel.value.split(":").map(Number), fm = formatGroups()[gi][1][k];
+    jobs[i].w = fm.w; jobs[i].h = fm.h; customRows.delete(i);
+    renderJobRows(); shownForms = null; schedule();
+  }));
+  updateJobBadges(readParams());
+}
+/** PDF status symbol next to each job letter. */
+function updateJobBadges(p) {
+  $("jobs").querySelectorAll("tbody tr:not(.sub)").forEach(tr => {
+    const el = tr.querySelector(".jst"), j = jobs[+tr.dataset.i];
+    if (el && j) { el.innerHTML = stBadge(jobCheck(j, p).status); el.title = jobStatusTitle(j); }
+  });
+}
+const customRows = new Set();          // rows where the user chose "eigenes Maß" although the size matches a format
+/** Format menu of a job; width/height inputs below it when the size is no known format (or "eigenes Maß" chosen). */
+function formatCell(j, i) {
+  const key = customRows.has(i) ? "" : formatKey(j);
+  const mm = v => fmt(v, v % 1 ? 1 : 0);
+  const opts = formatGroups().map(([label, list], gi) => `<optgroup label="${label}">${list.map((f, k) =>
+    `<option value="${gi}:${k}"${key === `${gi}:${k}` ? " selected" : ""}>${f.name ? esc(f.name) + " " : ""}${mm(f.w)}×${mm(f.h)}</option>`).join("")}</optgroup>`).join("");
+  return `<select data-fmt title="Endformat Breite × Höhe in mm">${opts}<option value="custom"${key ? "" : " selected"}>eigenes Maß …</option></select>` +
+    (key ? "" : `<div class="wh"><input data-f="w" type="number" min="1" step="0.1" value="${j.w}" title="Breite mm"> ×
+      <input data-f="h" type="number" min="1" step="0.1" value="${j.h}" title="Höhe mm"> mm</div>`);
+}
+
+function readParams() {
+  const p = {};
+  for (const f of FIELDS) {
+    const el = $(f);
+    p[f] = el.tagName === "SELECT" ? el.value : num(el.value);
+  }
+  if (!Number.isFinite(p.maxForms)) p.maxForms = 0;
+  if (!Number.isFinite(p.maxOverPct)) p.maxOverPct = -1;   // empty = no limit
+  p.formats = allFormats();
+  return p;
+}
+
+function validate(p) {
+  const errors = [];
+  const need = (ok, msg) => { if (!ok) errors.push(msg); };
+  need(p.sheetW > 0 && p.sheetH > 0, "Bogenformat fehlt.");
+  for (const f of ["mGripper", "mTail", "mLeft", "mRight", "stripH", "stripGap", "stripZone", "bleed", "gap", "colorsFront", "colorsBack", "platePrice", "sheetPrice", "makeready", "wastePct", "wasteFix", "pressRate"])
+    need(Number.isFinite(p[f]) && p[f] >= 0, `Wert „${$(f).closest("label").firstChild.textContent.trim()}“ ist ungültig.`);
+  need(p.maxOverPct === -1 || p.maxOverPct >= 0, "Überdruck höchstens %: leer lassen oder eine Zahl ≥ 0 eintragen.");
+  need(p.stripZone > 0 && p.stripZone <= 100, "Erlaubter Streifenbereich: 1 bis 100 % der Bogenhöhe.");
+  if (hasStrip(p) && errors.length === 0) {
+    const where = { front: "", gripper: " an der Greiferkante", tail: " an der Hinterkante" }[p.strip];
+    need(stripLayouts(p, []).some(c => c.strip.y + c.strip.h <= stripLimit(p) + EPS),
+      `Der Farbkontrollstreifen${where} liegt nicht innerhalb der vorderen ${fmt(p.stripZone, 1)} % des Bogens.`);
+  }
+  need(jobs.length > 0, "Keine Aufträge eingetragen.");
+  jobs.forEach((j, i) => need(j.w > 0 && j.h > 0 && j.qty >= 1 && Number.isInteger(j.qty), `Auftrag ${letter(i)}: Breite, Höhe und Auflage (ganze Zahl ≥ 1) angeben.`));
+  return errors;
+}
+
+let timer = null;
+function schedule() { clearTimeout(timer); timer = setTimeout(render, 150); }
+
+function render() {
+  saveState();
+  const p = readParams();
+  renderChecks(p);
+  updateJobBadges(p);
+  const errors = validate(p);
+  const stats = $("stats"), plansBody = $("plans"), formsDiv = $("forms");
+  if (errors.length) {
+    stats.innerHTML = `<div class="stat"><span class="error">${errors.join("<br>")}</span></div>`;
+    plansBody.innerHTML = ""; formsDiv.innerHTML = ""; return;
+  }
+  const unfit = jobs.map((j, i) => planForm([j], p) ? null : letter(i)).filter(Boolean);
+  if (unfit.length) {
+    stats.innerHTML = `<div class="stat"><span class="error">Passt nicht auf den bedruckbaren Bereich (auch allein nicht): Auftrag ${unfit.join(", ")}.</span></div>`;
+    plansBody.innerHTML = ""; formsDiv.innerHTML = ""; return;
+  }
+  const t0 = performance.now();
+  const plans = optimise(jobs, p);
+  const ms = performance.now() - t0;
+  const nGroups = new Set(jobs.map((j, i) => groupKey(j, i, p))).size;
+  if (!plans.length) {
+    stats.innerHTML = `<div class="stat"><span class="error">Keine Aufteilung gefunden${p.maxForms > 0 && p.maxForms < nGroups
+      ? ` – ${nGroups} Gruppen (Papier/Gruppe, Farbigkeit, „allein“) brauchen mindestens ${nGroups} Formen` : " (Höchstzahl Formen zu klein?)"}.</span></div>`;
+    plansBody.innerHTML = ""; formsDiv.innerHTML = ""; return;
+  }
+  const cheapest = plans.reduce((a, b) => b.total < a.total - EPS ? b : a);
+  const shown = plans.find(x => x.forms === shownForms) || cheapest;
+  shownForms = shown.forms;
+  shownPlan = shown;
+  const single = plans.find(x => x.forms === jobs.length);
+
+  stats.innerHTML = `
+    <div class="stat main"><b>${fmt(shown.total, 2)} €</b><span>Gesamt bei ${shown.forms} ${shown.forms === 1 ? "Form" : "Formen"}</span></div>
+    <div class="stat"><b>${shown.plates}</b><span>Platten</span></div>
+    <div class="stat"><b>${fmt(shown.sheets)}</b><span>Bogen inkl. Zuschuss</span></div>
+    <div class="stat"><b>${fmt(shown.over)}</b><span>Überdruck Stück${p.maxOverPct >= 0 ? ` (je Auftrag ≤ ${fmt(p.maxOverPct, 1)} %)` : ""}</span></div>
+    ${nGroups > 1 ? `<div class="stat"><b>${nGroups}</b><span>Gruppen (nie gemischt)</span></div>` : ""}
+    ${single && single !== shown ? `<div class="stat"><b>${fmt(single.total - shown.total, 2)} €</b><span>gespart ggü. jeder Auftrag allein</span></div>` : ""}`;
+
+  plansBody.innerHTML = plans.map(pl => `
+    <tr class="selectable${pl === shown ? " shown" : ""}" data-k="${pl.forms}">
+      <td>${pl.forms}${pl === cheapest ? '<span class="best-tag">günstigste</span>' : ""}</td>
+      <td class="num">${pl.plates}</td><td class="num">${fmt(pl.sheets)}</td><td class="num">${fmt(pl.over)}</td>
+      <td class="num">${fmt(pl.plateCost, 2)}</td><td class="num">${fmt(pl.paperCost, 2)}</td><td class="num">${fmt(pl.makereadyCost, 2)}</td><td class="num">${fmt(pl.pressCost, 2)}</td>
+      <td class="num"><b>${fmt(pl.total, 2)}</b></td>
+    </tr>`).join("");
+  plansBody.querySelectorAll("tr").forEach(tr => tr.addEventListener("click", () => { shownForms = +tr.dataset.k; render(); }));
+
+  formsDiv.innerHTML = shown.parts.map((part, fi) => {
+    const f = part.form, sheetArea = p.sheetW * p.sheetH;
+    const usedArea = part.members.reduce((s, ji, i) => s + f.copies[i] * jobs[ji].w * jobs[ji].h, 0);
+    const pos = positionsOf(p, f, part.members);
+    const ranges = ji => { // compact position list "1–4, 7"
+      const n = pos.filter(x => x.ji === ji).map(x => x.pos), out = [];
+      for (let k = 0; k < n.length; k++) { let e = k; while (e + 1 < n.length && n[e + 1] === n[e] + 1) e++; out.push(e > k ? `${n[k]}–${n[e]}` : `${n[k]}`); k = e; }
+      return out.join(", ");
+    };
+    const rows = part.members.map((ji, i) => {
+      const j = jobs[ji], printed = f.copies[i] * f.run, chk = jobCheck(j, p);
+      return `<tr><td><span class="swatch" style="background:${COLORS[ji % COLORS.length]}"></span>${letter(ji)} ${esc(j.name)}</td>
+        <td class="num">${fmt(j.w, j.w % 1 ? 1 : 0)} × ${fmt(j.h, j.h % 1 ? 1 : 0)}</td><td class="num">${f.copies[i]}</td>
+        <td class="num">${fmt(j.qty)}</td><td class="num">${fmt(printed)}</td><td class="num" title="${fmt((printed - j.qty) / j.qty * 100, 1)} %">${fmt(printed - j.qty)}</td>
+        <td>${ranges(ji)}</td><td title="${esc(jobStatusTitle(j))}">${j.file ? `${stBadge(chk.status)} ${esc(j.file)}` : "–"}</td></tr>`;
+    }).join("");
+    const mm1 = v => fmt(v, 1);
+    const posRows = pos.map(x => `<tr><td class="num">${x.pos}</td><td>${letter(x.ji)} ${esc(x.job.name)}</td><td>${esc(x.job.file || "–")}</td>
+      <td>${x.c.rotated ? "gedreht" : "ungedreht"}, Kopf ${x.t.head}</td><td class="num">${mm1(x.t.x)}</td><td class="num">${mm1(x.t.y)}</td></tr>`).join("");
+    return `<div class="form-card">
+      <h3>Form ${fi + 1}: ${fmt(f.run)} Bogen netto + ${fmt(part.waste)} Zuschuss = ${fmt(part.sheets)} Bogen · ${part.plates} Platten (${colorsText(part.col)})</h3>
+      ${nGroups > 1 ? `<p class="hint">Gruppe: ${part.solo ? "allein" : `Papier/Gruppe „${esc(part.paper || "–")}“, Farbigkeit ${colorsText(part.col)}`}</p>` : ""}
+      ${f.strip ? `<p class="hint">Farbkontrollstreifen ${fmt(f.strip.y, 1)} – ${fmt(f.strip.y + f.strip.h, 1)} mm ab Greiferkante (erlaubt bis ${fmt(stripLimit(p), 1)} mm).</p>` : ""}
+      <div class="form-grid">
+        <div>
+          <table><thead><tr><th>Auftrag</th><th class="num">Format</th><th class="num">Nutzen</th><th class="num">Auflage</th><th class="num">gedruckt*</th><th class="num">Überdruck</th><th>Positionen</th><th>PDF</th></tr></thead><tbody>${rows}</tbody></table>
+          <p class="hint">${f.copies.reduce((s, n) => s + n, 0)} Nutzen${f.freeSlots ? `, <b>${f.freeSlots} frei</b> (z. B. für einen weiteren Auftrag oder Eigenwerbung)` : ""} · Ausnutzung ${fmt(usedArea / sheetArea * 100, 1)} %.<br>* auf den Nettobogen, ohne Zuschuss.</p>
+          <details><summary>Positionsliste (Endformat-Ecke links unten: x ab linker Bogenkante, y ab Greiferkante, mm)</summary>
+            <table><thead><tr><th class="num">Pos.</th><th>Auftrag</th><th>PDF-Datei</th><th>Lage</th><th class="num">x</th><th class="num">y</th></tr></thead><tbody>${posRows}</tbody></table>
+          </details>
+        </div>
+        <div class="sheet-wrap">${drawSheet(p, f, part.members, pos)}</div>
+      </div>
+    </div>`;
+  }).join("") + `<div class="actions" style="margin:4px 0 8px"><button type="button" id="btn-csv">Zuordnungsliste als CSV (alle Formen dieser Variante)</button></div>
+  <p class="hint">Gerechnet in ${fmt(ms, 0)} ms. Aufteilung: je Gruppe (Papier/Gruppe, Farbigkeit) Aufträge nach Auflage sortiert, zusammenhängende Folgen je Form; Anordnung je Form: feste Plätze bei gleichem Format, sonst Packen mit durchgehenden Schnitten.</p>`;
+  $("btn-csv").addEventListener("click", exportCsv);
+  syncPresets();
+}
+
+/** SVG of one form. cell.job indexes the form's members; members map it to the job list. */
+function drawSheet(p, form, members, pos) {
+  const pad = 30, W = p.sheetW, H = p.sheetH, fs = Math.max(W, H) / 45;
+  const parts = [`<svg class="sheet" viewBox="${-pad} ${-pad} ${W + 2 * pad} ${H + 2 * pad}" xmlns="http://www.w3.org/2000/svg">`];
+  const Y = (y, h) => H - y - h;   // y measured from the gripper edge at the bottom
+  parts.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff" stroke="#333" stroke-width="${fs / 8}"/>`);
+  parts.push(`<rect x="0" y="${H - p.mGripper}" width="${W}" height="${p.mGripper}" fill="var(--gripper)"/>`);
+  parts.push(`<rect x="0" y="0" width="${W}" height="${p.mTail}" fill="var(--margin)"/>`);
+  parts.push(`<rect x="0" y="0" width="${p.mLeft}" height="${H}" fill="var(--margin)"/>`);
+  parts.push(`<rect x="${W - p.mRight}" y="0" width="${p.mRight}" height="${H}" fill="var(--margin)"/>`);
+  const s = form.strip;
+  if (s) {
+    const patch = Math.max(s.h, 4), inks = ["#00a0e3", "#e6007e", "#ffed00", "#1d1d1b"];
+    parts.push(`<rect x="${s.x}" y="${Y(s.y, s.h)}" width="${s.w}" height="${s.h}" fill="#fff" stroke="#888" stroke-width="${fs / 20}"/>`);
+    for (let i = 0, x = s.x; x + EPS < s.x + s.w; i++, x += patch)
+      parts.push(`<rect x="${x}" y="${Y(s.y, s.h)}" width="${Math.min(patch, s.x + s.w - x)}" height="${s.h}" fill="${inks[i % 4]}" opacity="${i % 8 < 4 ? 1 : .45}"/>`);
+  }
+  for (const c of form.cells) {
+    const y = Y(c.y, c.h);
+    if (c.job === null) {
+      parts.push(`<rect x="${c.x}" y="${y}" width="${c.w}" height="${c.h}" fill="none" stroke="#999" stroke-dasharray="${fs / 3}" stroke-width="${fs / 12}"/>`);
+      continue;
+    }
+    const ji = members[c.job], color = COLORS[ji % COLORS.length], t = trimOf(c, jobs[ji] || { w: c.w, h: c.h }, p);
+    const ty = Y(t.y, t.h);
+    parts.push(`<rect x="${c.x}" y="${y}" width="${c.w}" height="${c.h}" fill="${color}" opacity=".35"/>`);
+    parts.push(`<rect x="${t.x}" y="${ty}" width="${t.w}" height="${t.h}" fill="${color}" stroke="#2b3a55" stroke-width="${fs / 14}"/>`);
+    // head edge of the finished format: back edge when upright, left edge when rotated
+    parts.push(c.rotated ? `<line x1="${t.x}" y1="${ty}" x2="${t.x}" y2="${ty + t.h}" stroke="#2b3a55" stroke-width="${fs / 4}"/>`
+                         : `<line x1="${t.x}" y1="${ty}" x2="${t.x + t.w}" y2="${ty}" stroke="#2b3a55" stroke-width="${fs / 4}"/>`);
+    const fsz = Math.min(fs * 1.3, Math.min(t.w, t.h) / 2.5), pn = pos && pos.find(x => x.c === c);
+    parts.push(`<text x="${t.x + t.w / 2}" y="${ty + t.h / 2}" font-size="${fsz}" text-anchor="middle" dominant-baseline="central" fill="#111">${letter(ji)}</text>`);
+    if (pn) parts.push(`<text x="${t.x + t.w / 2}" y="${ty + t.h / 2 + fsz * 0.95}" font-size="${fsz * 0.55}" text-anchor="middle" dominant-baseline="central" fill="#333">${pn.pos}</text>`);
+  }
+  parts.push(`<text x="${W / 2}" y="${-pad / 3}" font-size="${fs}" text-anchor="middle" fill="#444">${fmt(W, W % 1 ? 1 : 0)} mm</text>`);
+  parts.push(`<text x="${-pad / 3}" y="${H / 2}" font-size="${fs}" text-anchor="middle" fill="#444" transform="rotate(-90 ${-pad / 3} ${H / 2})">${fmt(H, H % 1 ? 1 : 0)} mm</text>`);
+  parts.push(`<text x="${W / 2}" y="${H + pad * 0.7}" font-size="${fs * 0.9}" text-anchor="middle" fill="#a33">Greiferkante</text>`);
+  parts.push(`<text x="${W - fs * 6}" y="${H + pad * 0.7}" font-size="${fs * 0.8}" text-anchor="middle" fill="#555">Laufrichtung ${p.sheetGrain === "h" ? "↕" : "↔"}</text>`);
+  parts.push(`<text x="${fs * 4}" y="${H + pad * 0.7}" font-size="${fs * 0.8}" text-anchor="middle" fill="#555">▬ = Kopf</text>`);
+  parts.push("</svg>");
+  return parts.join("");
+}
+
+// ---------- import ----------
+function parseImport(text) {
+  const out = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const f = line.split(/\t|;/).map(s => s.trim());
+    const w = num(f[1]), h = num(f[2]), qty = Math.round(num((f[3] || "").replace(/\./g, "")));
+    if (!(w > 0 && h > 0 && qty > 0)) continue;   // skips a header line too
+    const g = (f[4] || "").toLowerCase();
+    out.push({ name: f[0] || "Auftrag", w, h, qty, grain: g.startsWith("h") ? "h" : g.startsWith("b") || g.startsWith("w") ? "w" : "any", file: f[5] || "",
+               paper: f[6] || "", colors: f[7] || "" });
+  }
+  return out;
+}
+
+// ---------- state ----------
+function saveState() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ fields: Object.fromEntries(FIELDS.map(f => [f, $(f).value])), jobs })); } catch (e) { /* storage may be blocked for file:// */ }
+}
+function loadState() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) { return null; }
+}
+function setValues(values) { for (const f of FIELDS) if (values[f] !== undefined) $(f).value = values[f]; }
+function syncPresets() {
+  Machines.sync();
+  const i = SHEET_PRESETS.findIndex(([, w, h]) => w == $("sheetW").value && h == $("sheetH").value);
+  $("sheetPreset").value = i >= 0 ? String(i) : "";
+}
+
+// ---------- self test (open with #selftest) ----------
+function selfTest() {
+  const base = { sheetW: 1000, sheetH: 700, sheetGrain: "w", mGripper: 0, mTail: 0, mLeft: 0, mRight: 0, strip: "none", stripH: 6, stripGap: 2, stripZone: 100, bleed: 0, gap: 0,
+                 colorsFront: 4, colorsBack: 4, platePrice: 15, sheetPrice: 0.1, makeready: 0, wastePct: 0, wasteFix: 0, maxForms: 0,
+                 pressRate: 0, maxOverPct: -1 };
+  const P = o => ({ ...base, ...o });
+  const J = (qty, w = 148, h = 210, grain = "any") => ({ name: "", w, h, qty, grain });
+  // 8 slots of 250 × 350 on 1000 × 700: 10000/5000/5000 → copies 4/2/2, run 2500
+  const f1 = planForm([J(10000, 250, 350), J(5000, 250, 350), J(5000, 250, 350)], P({}));
+  // mixed: 100×100 ×1000 and 50×50 ×4000 on 200×200 → 2 + 8 copies, run 500
+  const f2 = planForm([J(1000, 100, 100), J(4000, 50, 50)], P({ sheetW: 200, sheetH: 200 }));
+  // every job gets at least its quantity
+  const jobsT = [J(20000), J(10000), J(5000), J(2500), J(3000, 148, 105)];
+  const plans = optimise(jobsT, P({ bleed: 3, mGripper: 10, mTail: 5, mLeft: 5, mRight: 5 }));
+  const enough = plans.every(pl => pl.parts.every(pt => pt.members.every((ji, i) => pt.form.copies[i] * pt.form.run >= jobsT[ji].qty)));
+  // with expensive plates one form wins, with free plates/makeready and dear paper more forms win
+  const cheapest = pl => pl.reduce((a, b) => b.total < a.total ? b : a).forms;
+  const dearPlates = cheapest(optimise(jobsT, P({ platePrice: 1000, sheetPrice: 0.01 })));
+  const dearPaper = cheapest(optimise(jobsT, P({ platePrice: 0, sheetPrice: 10 })));
+  // colour strip 6 + 2 mm at the tail: 692 mm left, only one row of 350 → 4 slots → 2/1/1, run 5000
+  const f3 = planForm([J(10000, 250, 350), J(5000, 250, 350), J(5000, 250, 350)], P({ strip: "tail" }));
+  const a3 = stripLayouts(P({ strip: "gripper", mGripper: 10 }), [])[0].areas[0];
+  // strip free within the front 2/3: with 250 × 340 two rows + strip fit (680 + 8 ≤ 700); on a tie the gripper position wins,
+  // because a strip between rows needs the distance on both sides. With 250 × 350 only one row is left.
+  const f4 = planForm([J(10000, 250, 340), J(5000, 250, 340), J(5000, 250, 340)], P({ strip: "front", stripZone: 66.7 }));
+  const f5 = planForm([J(10000, 250, 350), J(5000, 250, 350), J(5000, 250, 350)], P({ strip: "front", stripZone: 66.7 }));
+  // tail strip at 100 % of a 700 sheet lies outside the front 2/3
+  const tailOk = stripLayouts(P({ strip: "tail", stripZone: 66.7 }), []).some(c => c.strip.y + c.strip.h <= stripLimit(P({ stripZone: 66.7 })) + EPS);
+  // mixed sizes with the strip in between: both areas are packed
+  const p6 = P({ sheetW: 200, sheetH: 210, strip: "front", stripZone: 66.7, stripH: 6, stripGap: 2 });
+  const f6 = planForm([J(1000, 100, 95), J(4000, 50, 45)], p6);
+  // the candidate between the rows (strip 97 … 103) splits the sheet into 0 … 95 and 105 … 210; both are packed
+  const mid = stripLayouts(p6, [95, 100, 45, 50]).find(c => c.strip.y === 97);
+  const f7 = mid && planIn([J(1000, 100, 95), J(4000, 50, 45)], p6, mid.areas);
+  const cases = [
+    ["gleiches Format, 8 Plätze: Lauf", f1 && f1.run, 2500],
+    ["Farbstreifen Hinterkante 6+2: Nutzen", f3 && f3.copies.join("/"), "2/1/1"],
+    ["Farbstreifen Hinterkante: Lauf", f3 && f3.run, 5000],
+    ["Farbstreifen Greiferkante: Fläche beginnt bei", a3.y + " / Höhe " + a3.h, "18 / Höhe 682"],
+    ["gleiches Format: Nutzen", f1 && f1.copies.join("/"), "4/2/2"],
+    ["Streifen frei (vordere 2/3), 250×340: Lauf", f4 && f4.run, 2500],
+    ["Streifen frei, 250×340: Gleichstand → Greiferkante", f4 && f4.strip && f4.strip.y + "–" + (f4.strip.y + f4.strip.h), "0–6"],
+    ["Streifen frei, 250×350 (kein Platz zwischen den Reihen): Nutzen", f5 && f5.copies.join("/"), "2/1/1"],
+    ["Streifen an der Hinterkante außerhalb der vorderen 2/3", tailOk, false],
+    ["gemischt mit Streifen frei (200×210): Nutzen", f6 && f6.copies.join("/") + " Lauf " + f6.run, "2/8 Lauf 500"],
+    ["Streifen zwischen den Reihen: Teilflächen", mid && mid.areas.map(a => a.y + "+" + a.h).join(" "), "0+95 105+105"],
+    ["Streifen zwischen den Reihen: gepackt, nichts im Streifen", f7 && f7.copies.join("/") + " " + f7.cells.every(c => c.y + c.h <= 95 + EPS || c.y >= 105 - EPS), "2/8 true"],
+    ["gemischt 100² + 50² auf 200²: Lauf", f2 && f2.run, 500],
+    ["gemischt: Nutzen", f2 && f2.copies.join("/"), "2/8"],
+    ["jeder Auftrag ≥ Auflage (alle Varianten)", enough, true],
+    ["teure Platten → 1 Form", dearPlates, 1],
+    ["teures Papier, Platten gratis → mehr als 1 Form", dearPaper > 1, true],
+    ["Varianten für 1…5 Formen", plans.length, 5],
+    ["Laufrichtung: Bogen ↔, Produkt ↕ → nur gedreht", JSON.stringify(grainRule("w", "h")), JSON.stringify({ up: false, rot: true })],
+    ["Import: Kopfzeile übersprungen, Tausenderpunkt", JSON.stringify(parseImport("Name;B;H;Auflage\nX;148;210;10.000;h").map(j => [j.w, j.qty, j.grain])), JSON.stringify([[148, 10000, "h"]])],
+  ];
+  // allowances per finished format
+  const fmA5 = [{ w: 148, h: 210, head: 5, foot: 4, side: 3 }];
+  const al = allowanceFor({ w: 148.3, h: 210 }, P({ formats: fmA5 }));
+  cases.push(["Beschnitt je Endformat: A5 (±0,5 mm) → Kopf/Fuß/Seite", [al.head, al.foot, al.side].join("/"), "5/4/3"]);
+  cases.push(["Beschnitt je Endformat: A5 quer passt nicht → Standard", allowanceFor({ w: 210, h: 148 }, P({ formats: fmA5, bleed: 2 })).head, 2]);
+  // 100 × 100 with head 10, foot 5, side 5 → cell 110 × 115, fits exactly once on 110 × 115; finished format at x 5, y 5 (foot at the gripper)
+  const fK = planForm([J(1000, 100, 100)], P({ sheetW: 110, sheetH: 115, formats: [{ w: 100, h: 100, head: 10, foot: 5, side: 5 }] }));
+  const tK = fK && trimOf(fK.cells[0], { w: 100, h: 100 }, P({ formats: [{ w: 100, h: 100, head: 10, foot: 5, side: 5 }] }));
+  cases.push(["Zelle mit Kopf 10/Fuß 5/Seite 5: Größe, Endformat-Lage", fK && `${fK.cells[0].w}×${fK.cells[0].h} @${tK.x},${tK.y} Kopf ${tK.head}`, "110×115 @5,5 Kopf hinten"]);
+  // PDF check with fabricated page boxes
+  const pg = (w, h, t, b, l, r, extra = {}) => ({ w, h, bleed: { top: t, bottom: b, left: l, right: r }, hasTrim: true, hasBleed: true, rotate: 0, ...extra });
+  const pA5 = P({ formats: fmA5, colorsBack: 0 });
+  const ck = info => { const c = checkPdf({ w: 148, h: 210 }, info, pA5); return c.status + (c.msgs.length ? ": " + c.msgs.join("; ") : ""); };
+  cases.push(["PDF-Prüfung: passt", ck({ pages: [pg(148, 210, 5, 4, 3, 3)] }), "ok"]);
+  cases.push(["PDF-Prüfung: Kopf zu klein", ck({ pages: [pg(148, 210, 3, 4, 3, 3)] }), "error: Beschnitt zu klein: Kopf 3 statt 5 mm"]);
+  cases.push(["PDF-Prüfung: gedreht angelegt", ck({ pages: [pg(210, 148, 5, 5, 5, 5)] }).startsWith("error: Seite gedreht angelegt"), true]);
+  cases.push(["PDF-Prüfung: ohne TrimBox, 158 × 220 → mittig 5 mm", ck({ pages: [pg(158, 220, 0, 0, 0, 0, { hasTrim: false })] }), "warn: keine TrimBox – Endformat mittig angenommen"]);
+  cases.push(["PDF-Prüfung: 1 Seite bei Rückseitenfarben", checkPdf({ w: 148, h: 210 }, { pages: [pg(148, 210, 5, 4, 3, 3)] }, P({ formats: fmA5, colorsBack: 4 })).status, "warn"]);
+  // Excel import helpers
+  const hdr = ["Auftragsnr", "Bezeichnung", "Breite", "Höhe", "Auflage", "Laufrichtung", "PDF-Datei"];
+  cases.push(["Excel: Spalten erkannt", JSON.stringify(autoMap(hdr)), JSON.stringify({ file: 6, nr: 0, qty: 4, grain: 5, w: 2, h: 3, name: 1 })]);
+  const rj = rowsToJobs([["Liste"], hdr, [24001, "Flyer", "148,5", 210, "10.000", "h", "a.pdf"], ["", "Leer", "", "", "", "", ""], ["x", "Karte", "", "", 500, "quer", ""]], 1,
+                        { ...autoMap(hdr), format: 7 });
+  cases.push(["Excel: Zeilen → Aufträge (Tausenderpunkt, Komma, ungültige übersprungen)", JSON.stringify(rj.jobs.map(j => [j.name, j.w, j.qty, j.grain, j.file])) + " skip " + rj.skipped,
+              JSON.stringify([["24001 Flyer", 148.5, 10000, "h", "a.pdf"]]) + " skip 2"]);
+  cases.push(["Excel: Format-Spalte „148 x 210“", JSON.stringify(rowsToJobs([["A", "148 x 210", 100]], -1, { name: 0, format: 1, qty: 2 }).jobs.map(j => [j.w, j.h])), "[[148,210]]"]);
+  cases.push(["Dateiname normalisiert", normFile("C:\\Daten\\Flyer A.PDF") + "|" + normFile("flyer a"), "flyer a|flyer a"]);
+  cases.push(["Excel: Kopfzeile in Zeile 2 gefunden", headerRow([["Export vom 22.12."], hdr, [1, "x", 1, 1, 1, "", ""]]), 1]);
+  // format menu: standard sizes are recognised (±0.5 mm), unknown sizes are "eigenes Maß"
+  const fk = j => { const k = formatKey(j); if (!k) return "eigenes Maß"; const [g, i] = k.split(":").map(Number); return formatGroups()[g][1][i].name; };
+  cases.push(["Format-Menü: 148,3 × 210 → A5 hoch, 210 × 148 → A5 quer, 150 × 150 → eigenes Maß",
+    [fk({ w: 148.3, h: 210 }), fk({ w: 210, h: 148 }), fk({ w: 150, h: 150 })].join(" | "), "A5 hoch | A5 quer | eigenes Maß"]);
+  cases.push(["Maschinen-Datei: nur gültige Einträge, unbekannte Felder weg",
+    JSON.stringify(Machines.clean([{ name: " M1 ", values: { sheetW: 1000, foo: 1, strip: "front" } }, { name: "", values: { sheetW: 1 } }, { name: "M2" }, { name: "M1", values: { sheetH: 1 } }])),
+    JSON.stringify([{ name: "M1", values: { sheetW: 1000, strip: "front" } }])]);
+  // groups: paper/group text and colours separate jobs, "allein" gives a form of its own
+  cases.push(["Farbigkeit: 4c/1c | 4 | leer (Standard 4/4) | 5+5", [{ colors: "4c/1c" }, { colors: "4" }, {}, { colors: "5+5" }].map(j => colorsText(jobColors(j, P({})))).join(" | "), "4/1 | 4/0 | 4/4 | 5/5"]);
+  cases.push(["Gruppe: Groß/klein und Leerzeichen egal, leere Farbigkeit = Standard",
+    groupKey({ paper: "135g  Matt", colors: "" }, 0, P({})) === groupKey({ paper: " 135g matt", colors: "4/4" }, 1, P({})), true]);
+  const jG = [J(20000), J(10000), J(5000), J(2500)].map((j, i) => ({ ...j, paper: i % 2 ? "Bilderdruck" : "Offset" }));
+  const plG = optimise(jG, P({ bleed: 3, mGripper: 10 }));
+  cases.push(["Gruppen: 2 Papiere → kleinste Variante 2 Formen, keine Form gemischt",
+    plG[0].forms + " " + plG.every(pl => pl.parts.every(pt => new Set(pt.members.map(ji => jG[ji].paper)).size === 1)), "2 true"]);
+  const jS = [J(20000), J(10000), { ...J(5000), solo: true }];
+  cases.push(["„allein“ → eigene Form", optimise(jS, P({ platePrice: 1000 }))[0].parts.find(pt => pt.members.includes(2)).members.length, 1]);
+  const jC = [J(20000), { ...J(10000), colors: "4/0" }];
+  const plC = optimise(jC, P({}));
+  cases.push(["4/4 und 4/0 getrennt, Platten 8 + 4", plC[0].forms + " Formen, " + plC[0].parts.map(pt => pt.plates).sort((a, b) => b - a).join("+"), "2 Formen, 8+4"]);
+  // press time: 2500 sheets × 40 €/1000 = 100 €
+  cases.push(["Druck € je 1000 Bogen: 2500 Bogen × 40 €", f1 && costOfForm(f1, P({ pressRate: 40 }), { front: 4, back: 4 }).pressCost, 100]);
+  // overrun limit: 10000 + 2000 on 8 slots. Free: 6/2 at run 1667 (B +1334 = 67 %). Limit 10 %: 5/1 at run 2000, no overrun.
+  const jO = [J(10000, 250, 350), J(2000, 250, 350)];
+  const fO1 = planForm(jO, P({})), fO2 = planForm(jO, P({ maxOverPct: 10 }));
+  cases.push(["Überdruck unbegrenzt: Nutzen/Lauf", fO1 && fO1.copies.join("/") + " " + fO1.run, "6/2 1667"]);
+  cases.push(["Überdruck ≤ 10 %: Nutzen/Lauf", fO2 && fO2.copies.join("/") + " " + fO2.run, "5/1 2000"]);
+  // 10000 + 3000: no layout keeps both within 5 % → never on one form
+  const jO3 = [J(10000, 250, 350), J(3000, 250, 350)];
+  cases.push(["Überdruck ≤ 5 %: 10000 + 3000 nicht zusammen → 2 Formen", planForm(jO3, P({ maxOverPct: 5 })) === null && optimise(jO3, P({ maxOverPct: 5 }))[0].forms, 2]);
+  const plO = optimise(jobsT, P({ bleed: 3, mGripper: 10, maxOverPct: 3 }));
+  cases.push(["Überdruck ≤ 3 %: in allen Varianten eingehalten",
+    plO.length > 0 && plO.every(pl => pl.parts.every(pt => pt.members.every((ji, i) => pt.form.copies[i] * pt.form.run - jobsT[ji].qty <= Math.floor(jobsT[ji].qty * 0.03)))), true]);
+  // PDF pages follow the job's colours
+  cases.push(["PDF-Prüfung: Auftrag 4/0 → 1 Seite reicht", checkPdf({ w: 148, h: 210, colors: "4/0" }, { pages: [pg(148, 210, 5, 4, 3, 3)] }, P({ formats: fmA5, colorsBack: 4 })).status, "ok"]);
+  // Excel: paper, colours (German Excel made "4/4" a date: 4 April 2026 = 46116), Termin as date (23.12.2026 = 46379)
+  const hG = ["Bezeichnung", "Breite", "Höhe", "Auflage", "Papier", "Farbigkeit", "Termin"];
+  const rG = rowsToJobs([hG, ["X", 148, 210, 100, "135 g matt", 46116, 46379], ["Y", 148, 210, 100, "", "4/0", "Lack"]], 0, autoMap(hG));
+  cases.push(["Excel: Papier, Farbigkeit (als Datum gespeichert), Termin", JSON.stringify(rG.jobs.map(j => [j.paper, j.colors])),
+    JSON.stringify([["135 g matt · 23.12.2026", "4/4"], ["Lack", "4/0"]])]);
+  const ok = cases.every(([, got, want]) => got === want);
+  document.body.innerHTML = `<pre style="font-size:16px;padding:20px">${ok ? "ALL OK" : "FAILED"}\n` +
+    cases.map(([n, got, want]) => `${got === want ? "ok  " : "FAIL"} ${n}: ${got} (erwartet ${want})`).join("\n") + "</pre>";
+  // PDF reader on a small generated PDF (A5 trim, bleed top 5 / bottom 4 / sides 3, MediaBox inherited, second page rotated 90°)
+  const pt = mm => (mm * 72 / 25.4).toFixed(3);
+  const bx = (a, b, c, d) => `[${pt(a)} ${pt(b)} ${pt(c)} ${pt(d)}]`;
+  const pdfText = "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n" +
+    `2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox ${bx(0, 0, 168, 230)} >> endobj\n` +
+    `3 0 obj << /Type /Page /Parent 2 0 R /TrimBox ${bx(10, 10, 158, 220)} /BleedBox ${bx(7, 6, 161, 225)} >> endobj\n` +
+    `4 0 obj << /Type /Page /Parent 2 0 R /MediaBox ${bx(0, 0, 230, 168)} /TrimBox ${bx(10, 10, 220, 158)} /BleedBox ${bx(5, 7, 224, 161)} /Rotate 90 >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n`;
+  PdfInfo.read(new TextEncoder().encode(pdfText).buffer).then(r => {
+    const got = r.pages.map(pg => `${pg.w}×${pg.h} ${pg.bleed.top}/${pg.bleed.bottom}/${pg.bleed.left}/${pg.bleed.right}`).join(" | ");
+    const want = "148×210 5/4/3/3 | 148×210 5/4/3/3";
+    document.body.querySelector("pre").textContent += `\n${got === want ? "ok  " : "FAIL"} PDF lesen (geerbte MediaBox, /Rotate 90): ${got} (erwartet ${want})`;
+    if (got !== want) document.body.querySelector("pre").textContent = document.body.querySelector("pre").textContent.replace(/^ALL OK/, "FAILED");
+  }).catch(e => { document.body.querySelector("pre").textContent += "\nFAIL PDF lesen: " + e.message; });
+}
+
+// ---------- init ----------
+function init() {
+  if (location.hash === "#selftest") { selfTest(); return; }
+  $("sheetPreset").innerHTML = `<option value="">eigenes Format</option>` + SHEET_PRESETS.map(([n, w, h], i) => `<option value="${i}">${n} (${w} × ${h})</option>`).join("");
+  const saved = loadState();
+  setValues({ ...DEFAULTS, ...(saved && saved.fields || {}) });
+  jobs = (saved && Array.isArray(saved.jobs) && saved.jobs.length ? saved.jobs : DEFAULT_JOBS).map(j => ({ ...j }));
+  renderJobRows();
+  $("sheetPreset").addEventListener("change", e => { const pr = SHEET_PRESETS[e.target.value]; if (pr) { $("sheetW").value = pr[1]; $("sheetH").value = pr[2]; } shownForms = null; schedule(); });
+  for (const f of FIELDS) $(f).addEventListener("input", () => { shownForms = null; schedule(); });
+  $("btn-add").addEventListener("click", () => {
+    const last = jobs[jobs.length - 1] || { w: 148, h: 210 };
+    jobs.push({ name: `Auftrag ${letter(jobs.length)}`, w: last.w, h: last.h, qty: 1000, grain: "any", paper: last.paper || "", colors: last.colors || "" });
+    renderJobRows(); schedule();
+  });
+  const doImport = replace => {
+    const list = parseImport($("import").value);
+    if (!list.length) { alert("Keine gültigen Zeilen gefunden (Name;Breite;Höhe;Auflage)."); return; }
+    jobs = replace ? list : jobs.concat(list);
+    renderJobRows(); shownForms = null; schedule();
+  };
+  $("btn-import-replace").addEventListener("click", () => doImport(true));
+  $("btn-import-append").addEventListener("click", () => doImport(false));
+  $("btn-reset").addEventListener("click", () => { setValues(DEFAULTS); jobs = DEFAULT_JOBS.map(j => ({ ...j })); renderJobRows(); shownForms = null; schedule(); });
+  Machines.setup({ fields: FIELDS, setValues: v => { setValues(v); shownForms = null; schedule(); } });
+  try { ownFormats = (JSON.parse(localStorage.getItem(OWN_KEY) || "[]") || []).filter(f => f && typeof f === "object").map(f => ({ name: String(f.name || ""), w: +f.w, h: +f.h })); } catch (e) { ownFormats = []; }
+  renderOwnFormats(); renderJobRows();
+  document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(x => { x.classList.toggle("active", x === t); $(x.dataset.tab).hidden = x !== t; });
+  }));
+  $("btn-own-add").addEventListener("click", () => {
+    const j = jobs.find(j => !formatKey(j)) || { w: 100, h: 100 };
+    ownFormats.push({ name: "Eigenes Format", w: j.w, h: j.h });
+    saveOwn(); renderOwnFormats(); renderJobRows();
+    $("ownFormats").querySelector("tbody tr:last-child input").select();
+  });
+  try { formatsLocal = cleanFormats(JSON.parse(localStorage.getItem(FORMATS_KEY) || "[]"), false); } catch (e) { formatsLocal = []; }
+  renderFormats();
+  loadCentralFormats();
+  $("btn-format-add").addEventListener("click", () => {
+    const known = allFormats();
+    const j = jobs.find(j => !known.some(f => sameSizeTol(f.w, j.w) && sameSizeTol(f.h, j.h))) || { w: 210, h: 297 };
+    const b = num($("bleed").value) || 0;
+    formatsLocal.push({ w: j.w, h: j.h, head: b, foot: b, side: b });
+    saveFormats(); renderFormats(); shownForms = null; schedule();
+  });
+  $("btn-format-copy").addEventListener("click", async () => {
+    const list = allFormats().map(f => ({ ...(f.name ? { name: f.name } : {}), breite: f.w, hoehe: f.h, kopf: f.head, fuss: f.foot, seite: f.side }));
+    const text = JSON.stringify({ formate: list }, null, 2);
+    try { await navigator.clipboard.writeText(text); alert("Inhalt für formate.json kopiert (ersetzt die ganze Datei)."); }
+    catch (e) { prompt("Inhalt für formate.json (Strg+C zum Kopieren, ersetzt die ganze Datei):", text.replace(/\s*\n\s*/g, " ")); }
+  });
+  $("xlsFile").addEventListener("change", e => { if (e.target.files[0]) onExcel(e.target.files[0]); });
+  $("pdfFiles").addEventListener("change", e => { const list = [...e.target.files]; e.target.value = ""; if (list.length) onPdfs(list); });
+  $("btn-pdf-clear").addEventListener("click", () => { pdfs.clear(); showPdfStatus(); renderJobRows(); schedule(); });
+  render();
+}
+try { init(); } catch (e) {
+  document.body.insertAdjacentHTML("afterbegin", `<pre class="error" style="padding:12px">Fehler: ${esc(e && e.stack || e)}</pre>`);
+}
+</script>
+</body>
+</html>
